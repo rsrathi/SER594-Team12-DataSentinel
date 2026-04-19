@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.dependencies import get_current_user
 from app.core.security import create_access_token, hash_password, verify_password
 from app.database import get_db
 from app.models.user import User
@@ -22,7 +23,17 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)):
     - Checks that the email is not already registered.
     - Hashes the password with bcrypt before storing.
     - Returns a JWT access token on success.
+
+    **Request Body:**
+    ```json
+    {
+      "email": "user@example.com",
+      "password": "yourpassword123",
+      "user_type": "admin user"
+    }
+    ```
     """
+    
     # Check if email already exists
     existing = db.query(User).filter(User.email == payload.email).first()
     if existing:
@@ -35,7 +46,7 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)):
     new_user = User(
         email=payload.email,
         hashed_password=hash_password(payload.password),
-        full_name=payload.full_name,
+        user_type=payload.user_type,
     )
     db.add(new_user)
     db.commit()
@@ -58,7 +69,16 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     - Looks up the user by email.
     - Verifies the password against the stored bcrypt hash.
     - Returns a JWT access token on success.
+
+    **Request Body:**
+    ```json
+    {
+      "email": "user@example.com",
+      "password": "yourpassword123"
+    }
+    ```
     """
+    
     user = db.query(User).filter(User.email == payload.email).first()
 
     # Use a generic error message to avoid leaking whether the email exists
@@ -76,31 +96,27 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 @router.get(
     "/me",
     response_model=UserResponse,
-    summary="Get current user info (protected route example)",
+    summary="Get current user info",
 )
-def get_me(
-    token: str,
-    db: Session = Depends(get_db),
-):
+def get_me(request: Request):
     """
-    Example of a protected route.
-    Pass your JWT as a query param `?token=<your_token>` to test.
-    (In production this will use an Authorization header dependency.)
+    Get the currently authenticated user's information.
+    
+    Requires a valid JWT token in the Authorization header.
+    
+    **Returns:**
+    - User ID, email, and user type
     """
-    from app.core.security import decode_access_token
-
-    email = decode_access_token(token)
-    if not email:
+    if not hasattr(request.state, 'user'):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token.",
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
         )
-
-    user = db.query(User).filter(User.email == email).first()
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found.",
-        )
-
-    return user
+    
+    user = request.state.user
+    return UserResponse(
+        id=user.id,
+        email=user.email,
+        user_type=user.user_type
+    )
