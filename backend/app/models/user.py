@@ -7,17 +7,13 @@ from app.database import Base
 
 
 class User(Base):
-    """
-    Represents a registered user in the system.
-    Stored in the `users` table in PostgreSQL.
-    """
-
+    
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     email: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
     hashed_password: Mapped[str] = mapped_column(String, nullable=False)
-    full_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    user_type: Mapped[str] = mapped_column(String, nullable=False, default="normal")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
