@@ -6,7 +6,8 @@ from app.core.config import settings
 from app.core.middleware import JWTAuthMiddleware
 from app.database import Base, engine
 from app.models import user  
-from app.routers import auth
+from app.models import dataset  # register Dataset table
+from app.routers import auth, datasets
 
 # Create all database tables on startup (safe to run multiple times)
 Base.metadata.create_all(bind=engine)
@@ -72,6 +73,7 @@ app.add_middleware(JWTAuthMiddleware)
 
 # Register routers
 app.include_router(auth.router)
+app.include_router(datasets.router)
 
 
 @app.get("/health", tags=["Health"])

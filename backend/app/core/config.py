@@ -16,13 +16,20 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
 
+    # Anthropic LLM
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_MODEL: str = "claude-3-5-sonnet-20241022"
+
+    # ChromaDB
+    CHROMA_DB_DIR: str = "/data/chroma"
+
     # App
     FRONTEND_URL: str = "http://localhost:3000"
     BACKEND_URL: str = "http://localhost:8000"
 
     class Config:
         env_file = str(ENV_FILE)
-        extra = "ignore"  # ignore extra env vars like ANTHROPIC_API_KEY etc.
+        extra = "ignore"
 
 
 settings = Settings()
