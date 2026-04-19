@@ -13,6 +13,14 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  chromadb:
+    image: chromadb/chroma:0.5.3
+    restart: always
+    ports:
+      - "8001:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+
   backend:
     build: ./backend
     restart: always
@@ -22,8 +30,11 @@ services:
       - .env
     depends_on:
       - db
+      - chromadb
     volumes:
       - ./backend:/app  # hot-reload during development
+      - upload_data:/data/uploads
+      - chroma_data:/data/chroma
 
   # frontend will be added here later
   # frontend:
@@ -33,3 +44,5 @@ services:
 
 volumes:
   postgres_data:
+  chroma_data:
+  upload_data:
