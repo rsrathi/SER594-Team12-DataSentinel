@@ -29,6 +29,14 @@ services:
       - IS_PERSISTENT=TRUE
       - ANONYMIZED_TELEMETRY=FALSE
 
+  chromadb:
+    image: chromadb/chroma:0.5.3
+    restart: always
+    ports:
+      - "8001:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+
   backend:
     build: ./backend
     restart: always
@@ -37,6 +45,18 @@ services:
     env_file:
       - .env
     depends_on:
+      - db
+      - chromadb
+    volumes:
+      - ./backend:/app  # hot-reload during development
+      - upload_data:/data/uploads
+      - chroma_data:/data/chroma
+
+  # frontend will be added here later
+  # frontend:
+  #   build: ./frontend
+  #   ports:
+  #     - "3000:3000"
       db:
         condition: service_healthy
       chromadb:
@@ -51,4 +71,5 @@ services:
 volumes:
   postgres_data:
   chroma_data:
+  upload_data:
   uploads_data:

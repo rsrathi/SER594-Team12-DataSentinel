@@ -5,6 +5,9 @@ from fastapi.security import OAuth2PasswordBearer
 from app.core.config import settings
 from app.core.middleware import JWTAuthMiddleware
 from app.database import Base, engine
+from app.models import user  
+from app.models import dataset  # register Dataset table
+from app.routers import auth, datasets
 from app.models import dataset, user
 from app.routers import auth, datasets, docs
 
