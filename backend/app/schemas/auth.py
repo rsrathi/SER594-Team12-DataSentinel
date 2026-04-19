@@ -6,7 +6,7 @@ class SignupRequest(BaseModel):
 
     email: EmailStr
     password: str = Field(min_length=8, description="Minimum 8 characters")
-    full_name: str | None = Field(default=None, description="Optional display name")
+    user_type: str = Field(default="normal", description="User type: 'admin' or 'normal'")
 
 
 class LoginRequest(BaseModel):
@@ -28,6 +28,6 @@ class UserResponse(BaseModel):
 
     id: int
     email: str
-    full_name: str | None
+    user_type: str
 
     model_config = {"from_attributes": True}
