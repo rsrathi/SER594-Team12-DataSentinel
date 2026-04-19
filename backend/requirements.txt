@@ -9,3 +9,13 @@ pydantic-settings==2.2.1
 alembic==1.13.1
 pytest==7.4.3
 httpx==0.26.0
+# Data ingestion
+pandas==2.2.2
+openpyxl==3.1.2
+python-multipart==0.0.9
+# RAG / vector store
+chromadb==0.5.3
+# LLM
+anthropic==0.28.0
+# SQL execution
+duckdb==0.10.3
