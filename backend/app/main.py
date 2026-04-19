@@ -5,13 +5,11 @@ from fastapi.security import OAuth2PasswordBearer
 from app.core.config import settings
 from app.core.middleware import JWTAuthMiddleware
 from app.database import Base, engine
-from app.models import user  
-from app.routers import auth
+from app.models import dataset, user
+from app.routers import auth, datasets, docs
 
-# Create all database tables on startup (safe to run multiple times)
 Base.metadata.create_all(bind=engine)
 
-# OAuth2 scheme for Swagger UI authorization
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 app = FastAPI(
@@ -24,18 +22,19 @@ app = FastAPI(
                 "### Test Flow:\n"
                 "- Sign up: `POST /auth/signup`\n"
                 "- Login: `POST /auth/login`\n"
-                "- Get user info: `GET /auth/me` (requires auth)\n"
-                "- Root endpoint: `GET /` (requires auth)",
-    version="0.1.0",
+                "- Upload dataset: `POST /datasets/upload`\n"
+                "- Ingest docs: `POST /docs/upload`\n"
+                "- List datasets: `GET /datasets`\n",
+    version="0.2.0",
     security=[{"BearerAuth": {}}],
     openapi_tags=[
         {"name": "Authentication", "description": "User authentication endpoints"},
+        {"name": "Datasets", "description": "CSV/Excel upload and schema inspection"},
+        {"name": "Documentation", "description": "Documentation ingestion into ChromaDB"},
         {"name": "Health", "description": "Health check endpoints"},
-        {"name": "Root", "description": "Root endpoint"},
     ],
 )
 
-# Configure OpenAPI security scheme for Swagger UI
 @app.on_event("startup")
 def configure_openapi():
     if app.openapi_schema:
@@ -43,7 +42,6 @@ def configure_openapi():
     
     openapi_schema = app.openapi()
     
-    # Add security schemes while preserving existing components (like schemas)
     if "components" not in openapi_schema:
         openapi_schema["components"] = {}
     
@@ -58,7 +56,6 @@ def configure_openapi():
     openapi_schema["security"] = [{"BearerAuth": []}]
     app.openapi_schema = openapi_schema
 
-# Allow the React frontend to call this API
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.FRONTEND_URL],
@@ -67,11 +64,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Add JWT authentication middleware
 app.add_middleware(JWTAuthMiddleware)
 
-# Register routers
 app.include_router(auth.router)
+app.include_router(datasets.router)
+app.include_router(docs.router)
 
 
 @app.get("/health", tags=["Health"])
@@ -80,11 +77,11 @@ def health_check():
     return {"status": "ok"}
 
 
-@app.get("/", tags=["Root"])
+@app.get("/", tags=["Health"])
 def root():
     """Root endpoint - returns API information."""
     return {
         "message": "Welcome to DataSentinel API",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "docs": "/docs"
     }
