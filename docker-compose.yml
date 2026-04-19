@@ -12,6 +12,22 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  chromadb:
+    image: chromadb/chroma:0.5.0
+    restart: always
+    ports:
+      - "8001:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMIZED_TELEMETRY=FALSE
 
   chromadb:
     image: chromadb/chroma:0.5.3
@@ -41,8 +57,19 @@ services:
   #   build: ./frontend
   #   ports:
   #     - "3000:3000"
+      db:
+        condition: service_healthy
+      chromadb:
+        condition: service_started
+    volumes:
+      - ./backend:/app
+      - uploads_data:/data/uploads
+    environment:
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
 
 volumes:
   postgres_data:
   chroma_data:
   upload_data:
+  uploads_data:

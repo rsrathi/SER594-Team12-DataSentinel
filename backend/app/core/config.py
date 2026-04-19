@@ -2,19 +2,23 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
-# Resolve .env from the project root (two levels up from this file)
-# backend/app/core/config.py -> backend/app/core -> backend/app -> backend -> project root
 ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
 
 class Settings(BaseSettings):
-    # Database
     DATABASE_URL: str
 
-    # JWT
     JWT_SECRET: str
     JWT_ALGORITHM: str = "HS256"
-    JWT_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
+    JWT_EXPIRE_MINUTES: int = 60 * 24
+
+    OPENAI_API_KEY: str = ""
+
+    CHROMA_DB_DIR: str = "/data/chroma"
+    CHROMA_HOST: str = ""
+    CHROMA_PORT: int = 8001
+
+    UPLOAD_DIR: str = "/data/uploads"
 
     # Anthropic LLM
     ANTHROPIC_API_KEY: str = ""
