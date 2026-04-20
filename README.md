@@ -1,6 +1,6 @@
 # DataSentinel
 
-AI-powered data quality platform — upload datasets, ask questions in plain English, get SQL + answers back.
+AI-powered data quality platform — upload CSV/Excel datasets, ask questions in plain English, get SQL + answers back.
 
 **Repo:** https://github.com/sakshi-agx17/SER594-Team12-DataSentinel
 
@@ -15,9 +15,24 @@ AI-powered data quality platform — upload datasets, ask questions in plain Eng
 
 ---
 
-## Quick Start (Docker)
+## Services & Cost
 
-**Prerequisites:** Docker Desktop, Git
+| Service | Cost | Purpose |
+|---------|------|---------|
+| PostgreSQL 15 | Free | User and dataset metadata |
+| ChromaDB 0.5.3 | Free | Vector store for RAG |
+| Embeddings (local) | Free | Default sentence-transformer via ChromaDB |
+| **Anthropic Claude** | **Paid** | Generates SQL from natural language queries |
+
+> You need an **Anthropic API key** from https://console.anthropic.com to use the `/datasets/query` endpoint. All other features work without it.
+
+---
+
+## Quick Start
+
+**Prerequisites:** Docker Desktop, Git, Node.js 18+
+
+### 1. Clone and configure
 
 ```bash
 git clone https://github.com/sakshi-agx17/SER594-Team12-DataSentinel.git
@@ -25,9 +40,14 @@ cd SER594-Team12-DataSentinel
 cp .env.example .env
 ```
 
-Edit `.env` — set at minimum:
-- `JWT_SECRET` — run `python -c "import secrets; print(secrets.token_hex(32))"`
-- `ANTHROPIC_API_KEY` — your Anthropic API key
+Edit `.env` — required values:
+
+```
+JWT_SECRET=<run: python -c "import secrets; print(secrets.token_hex(32))">
+ANTHROPIC_API_KEY=<your key from console.anthropic.com>
+```
+
+### 2. Start the backend (Docker)
 
 ```bash
 docker-compose up --build
@@ -39,25 +59,39 @@ docker-compose up --build
 | Swagger UI | http://localhost:8000/docs |
 | ChromaDB | http://localhost:8001 |
 
+### 3. Start the frontend (local)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Frontend runs at **http://localhost:5173**
+
 ---
 
 ## API Usage
 
-### Register / Login
+All endpoints except `/auth/signup`, `/auth/login`, and `/health` require a `Bearer` token.
+
+### Register
 
 ```bash
-# Register
 curl -X POST http://localhost:8000/auth/signup \
   -H "Content-Type: application/json" \
   -d '{"email":"you@example.com","password":"mypassword","user_type":"normal"}'
+```
 
-# Login
+### Login
+
+```bash
 curl -X POST http://localhost:8000/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"you@example.com","password":"mypassword"}'
 ```
 
-Save the `access_token` from the response.
+Save the `access_token` from the response and use it as `Bearer <token>` below.
 
 ### Upload a Dataset
 
@@ -67,9 +101,9 @@ curl -X POST http://localhost:8000/datasets/upload \
   -F "file=@your_data.csv"
 ```
 
-Returns the dataset ID and inferred schema. Schema is embedded into ChromaDB automatically.
+Returns the dataset `id` and inferred schema. Schema is embedded into ChromaDB automatically.
 
-### Query in Natural Language
+### Query in Natural Language *(requires Anthropic key)*
 
 ```bash
 curl -X POST http://localhost:8000/datasets/query \
@@ -78,9 +112,9 @@ curl -X POST http://localhost:8000/datasets/query \
   -d '{"dataset_id": 1, "question": "What are the top 5 products by revenue?"}'
 ```
 
-Returns: generated SQL + plain-language summary + result rows.
+Returns: SQL query + plain-language summary + result rows.
 
-### Upload Documentation
+### Upload Documentation into RAG
 
 ```bash
 curl -X POST http://localhost:8000/docs/upload \
@@ -88,22 +122,23 @@ curl -X POST http://localhost:8000/docs/upload \
   -F "file=@data_dictionary.md"
 ```
 
-Supported: `.txt`, `.md`, `.rst` (max 5 MB). Embedded into ChromaDB for RAG context.
+Supported: `.txt`, `.md`, `.rst` (max 5 MB). Chunks are embedded into ChromaDB for query context.
 
 ---
 
 ## Environment Variables
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | ✅ | PostgreSQL connection string |
-| `JWT_SECRET` | ✅ | Secret for signing JWTs |
-| `ANTHROPIC_API_KEY` | ✅ | Anthropic API key for LLM queries |
-| `CHROMA_HOST` | ❌ | ChromaDB host (blank = embedded mode) |
-| `CHROMA_PORT` | ❌ | ChromaDB port (default: `8000` in Docker) |
-| `CHROMA_DB_DIR` | ❌ | Path for embedded ChromaDB (default: `/data/chroma`) |
-| `UPLOAD_DIR` | ❌ | Upload storage path (default: `/data/uploads`) |
-| `FRONTEND_URL` | ❌ | CORS allowed origin (default: `http://localhost:3000`) |
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `DATABASE_URL` | ✅ | — | PostgreSQL connection string |
+| `JWT_SECRET` | ✅ | — | Secret for signing JWTs |
+| `ANTHROPIC_API_KEY` | ⚠️ paid | — | Anthropic key — needed for `/datasets/query` |
+| `ANTHROPIC_MODEL` | ❌ | `claude-3-5-sonnet-20241022` | Claude model to use |
+| `CHROMA_HOST` | ❌ | *(empty)* | ChromaDB host — blank = embedded mode |
+| `CHROMA_PORT` | ❌ | `8000` | ChromaDB port (Docker internal port) |
+| `CHROMA_DB_DIR` | ❌ | `/data/chroma` | Embedded ChromaDB storage path |
+| `UPLOAD_DIR` | ❌ | `/data/uploads` | Uploaded file storage path |
+| `FRONTEND_URL` | ❌ | `http://localhost:3000` | CORS allowed origin |
 
 ---
 
@@ -113,21 +148,22 @@ Supported: `.txt`, `.md`, `.rst` (max 5 MB). Embedded into ChromaDB for RAG cont
 .
 ├── backend/
 │   ├── app/
-│   │   ├── core/          # config, auth middleware, security
+│   │   ├── core/          # config, JWT middleware, security helpers
 │   │   ├── models/        # SQLAlchemy models (User, Dataset)
-│   │   ├── routers/       # auth, datasets, docs endpoints
+│   │   ├── routers/       # auth, datasets, docs API endpoints
 │   │   ├── schemas/       # Pydantic request/response schemas
-│   │   ├── services/      # ingestion, RAG, LLM, SQL execution
+│   │   ├── services/      # ingestion, RAG, LLM, SQL execution, ChromaDB
 │   │   ├── database.py
 │   │   └── main.py
 │   ├── tests/
 │   ├── Dockerfile
 │   └── requirements.txt
-├── frontend/              # React + Vite UI
+├── frontend/              # React + Vite (register, login, upload, query pages)
 ├── docs/
 ├── docker-compose.yml
 └── .env.example
 ```
+
 # DataSentinel
 
 DataSentinel is an AI-powered data quality intelligence platform. Upload a CSV or Excel file, ask questions in plain English, and get back SQL queries, plain-language summaries, and result rows — powered by RAG + Claude.
