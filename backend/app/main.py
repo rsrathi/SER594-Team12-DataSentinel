@@ -1,6 +1,5 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import OAuth2PasswordBearer
 
 from app.core.config import settings
 from app.core.middleware import JWTAuthMiddleware
@@ -9,8 +8,6 @@ from app.models import dataset, user  # register tables with SQLAlchemy
 from app.routers import auth, datasets, docs
 
 Base.metadata.create_all(bind=engine)
-
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 app = FastAPI(
     title="DataSentinel API",
