@@ -17,13 +17,11 @@ export default function RegisterPage() {
       setError("Passwords do not match.");
       return;
     }
-
     setLoading(true);
     setError(null);
-
     try {
       await register(email, password);
-      navigate("/upload", { replace: true });
+      navigate("/", { replace: true });
     } catch (err: any) {
       setError(err.response?.data?.detail || "Registration failed. Please try again.");
     } finally {
@@ -32,49 +30,65 @@ export default function RegisterPage() {
   };
 
   return (
-    <section className="page-card">
-      <h1>Register</h1>
-      <form className="form-card" onSubmit={handleSubmit}>
-        <label className="form-field">
-          <span>Email</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
-        </label>
+    <div className="auth-layout">
+      <div className="auth-card">
+        <div className="auth-logo">
+          <div className="shield">🛡️</div>
+          <h1>DataSentinel</h1>
+          <p>Create your account</p>
+        </div>
 
-        <label className="form-field">
-          <span>Password</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-        </label>
+        <form onSubmit={handleSubmit}>
+          {error && <div className="error-msg">{error}</div>}
 
-        <label className="form-field">
-          <span>Confirm Password</span>
-          <input
-            type="password"
-            value={confirmPassword}
-            onChange={(event) => setConfirmPassword(event.target.value)}
-            required
-          />
-        </label>
+          <div className="form-group">
+            <label htmlFor="email">Email address</label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              required
+            />
+          </div>
 
-        {error && <p className="error-message">{error}</p>}
+          <div className="form-group">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              required
+            />
+          </div>
 
-        <button type="submit" className="primary-button" disabled={loading}>
-          {loading ? "Registering…" : "Register"}
-        </button>
-      </form>
+          <div className="form-group">
+            <label htmlFor="confirm-password">Confirm password</label>
+            <input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="••••••••"
+              required
+            />
+          </div>
 
-      <p>
-        Already have an account? <Link to="/login">Login here</Link>.
-      </p>
-    </section>
+          <button type="submit" className="primary-btn" disabled={loading}>
+            {loading ? <><span className="spinner" />Creating account...</> : "Create Account"}
+          </button>
+        </form>
+
+        <div className="auth-link">
+          Already have an account? <Link to="/login">Log in</Link>
+        </div>
+      </div>
+    </div>
   );
 }
