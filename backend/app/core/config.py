@@ -12,17 +12,15 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 60 * 24
 
-    OPENAI_API_KEY: str = ""
-
     CHROMA_DB_DIR: str = "/data/chroma"
     CHROMA_HOST: str = ""
     CHROMA_PORT: int = 8001
 
     UPLOAD_DIR: str = "/data/uploads"
 
-    # Anthropic LLM
-    ANTHROPIC_API_KEY: str = ""
-    ANTHROPIC_MODEL: str = "claude-3-5-sonnet-20241022"
+    # Groq LLM (free tier — https://console.groq.com)
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
 
     # App
     FRONTEND_URL: str = "http://localhost:3000"

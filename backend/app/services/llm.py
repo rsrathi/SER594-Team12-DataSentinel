@@ -1,6 +1,6 @@
 import json
 
-import anthropic
+from groq import Groq
 
 from app.core.config import settings
 
@@ -30,29 +30,31 @@ Example response:
 
 
 def query_llm(system_prompt: str, user_question: str) -> dict:
-    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
-    message = client.messages.create(
-        model=settings.ANTHROPIC_MODEL,
-        max_tokens=1024,
-        system=system_prompt,
-        messages=[{"role": "user", "content": user_question}],
-    )
-    raw = message.content[0].text.strip()
+    client = Groq(api_key=settings.GROQ_API_KEY)
+
+    def _call(messages: list[dict]) -> str:
+        response = client.chat.completions.create(
+            model=settings.GROQ_MODEL,
+            messages=messages,
+            max_tokens=1024,
+        )
+        return response.choices[0].message.content.strip()
+
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_question},
+    ]
+    raw = _call(messages)
+
     try:
         result = json.loads(raw)
         if "sql" not in result or "summary" not in result:
             raise ValueError("Missing required keys")
         return result
     except (json.JSONDecodeError, ValueError):
-        # Self-critique: retry once if response is malformed
-        correction = client.messages.create(
-            model=settings.ANTHROPIC_MODEL,
-            max_tokens=512,
-            system="You must return ONLY a valid JSON object with keys 'sql' and 'summary'. No other text.",
-            messages=[
-                {"role": "user", "content": user_question},
-                {"role": "assistant", "content": raw},
-                {"role": "user", "content": "Your response was not valid JSON. Return ONLY the JSON object."},
-            ],
-        )
-        return json.loads(correction.content[0].text.strip())
+        # Retry once with explicit correction prompt
+        messages += [
+            {"role": "assistant", "content": raw},
+            {"role": "user", "content": "Your response was not valid JSON. Return ONLY a JSON object with keys 'sql' and 'summary'. No other text."},
+        ]
+        return json.loads(_call(messages))
