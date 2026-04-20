@@ -1,13 +1,3 @@
-export default function QueryPage() {
-  return (
-    <section className="page-card">
-      <h1>Query</h1>
-      <p>
-        The query page is scaffolded. Next step: add dataset selection, question input, and POST to <code>/datasets/query</code>.
-      </p>
-    </section>
-  );
-}
 import { FormEvent, useEffect, useState } from "react";
 import { listDatasets, queryDataset, DatasetResponse, QueryResponse } from "../services/datasets";
 
@@ -25,7 +15,7 @@ export default function QueryPage() {
         const data = await listDatasets();
         setDatasets(data);
       } catch (err) {
-        setError("Failed to load datasets.");
+        setError("Failed to load datasets. Make sure you are logged in and have uploaded at least one dataset.");
       }
     };
     fetchDatasets();
