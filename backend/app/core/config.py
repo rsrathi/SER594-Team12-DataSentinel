@@ -24,9 +24,6 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-3-5-sonnet-20241022"
 
-    # ChromaDB
-    CHROMA_DB_DIR: str = "/data/chroma"
-
     # App
     FRONTEND_URL: str = "http://localhost:3000"
     BACKEND_URL: str = "http://localhost:8000"
