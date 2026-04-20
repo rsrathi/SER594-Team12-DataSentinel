@@ -78,7 +78,6 @@ nav {
 }
 
 .form-field input,
-.form-field select {
 .form-field select,
 .form-field textarea {
   border: 1px solid #cbd5e1;
