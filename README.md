@@ -1,6 +1,6 @@
 # DataSentinel
 
-AI-powered data quality platform — upload CSV/Excel datasets, ask questions in plain English, get SQL + answers back.
+AI-powered data analytics platform — upload CSV/Excel datasets, ask questions in plain English, and get SQL queries with answers back.
 
 **Repo:** https://github.com/sakshi-agx17/SER594-Team12-DataSentinel
 
