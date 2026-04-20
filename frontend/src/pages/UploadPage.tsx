@@ -4,6 +4,7 @@ export default function UploadPage() {
       <h1>Dataset Upload</h1>
       <p>
         The upload page is scaffolded. We will add a file picker and POST to <code>/datasets/upload</code> in the next task.
+        The upload page is scaffolded. We will add a file picker and POST to <code>/datasets/upload</code> next.
       </p>
     </section>
   );

@@ -1,5 +1,6 @@
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -31,6 +32,10 @@ function App() {
               Logout
             </button>
           )}
+          <Link to="/login">Login</Link>
+          <Link to="/register">Register</Link>
+          <Link to="/upload">Upload</Link>
+          <Link to="/query">Query</Link>
         </nav>
       </header>
 

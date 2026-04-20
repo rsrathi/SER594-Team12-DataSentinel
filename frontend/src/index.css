@@ -79,6 +79,8 @@ nav {
 
 .form-field input,
 .form-field select {
+.form-field select,
+.form-field textarea {
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   padding: 10px 12px;
@@ -105,4 +107,42 @@ nav {
 .error-message {
   color: #b91c1c;
   margin: 0;
+}
+
+.success-message {
+  color: #16a34a;
+  margin: 0;
+}
+
+.query-result {
+  margin-top: 24px;
+  padding: 16px;
+  background: #f9fafb;
+  border-radius: 8px;
+}
+
+.sql-code {
+  background: #1f2937;
+  color: #f9fafb;
+  padding: 12px;
+  border-radius: 4px;
+  font-family: monospace;
+  overflow-x: auto;
+}
+
+.result-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.result-table th,
+.result-table td {
+  border: 1px solid #e2e8f0;
+  padding: 8px;
+  text-align: left;
+}
+
+.result-table th {
+  background: #f1f5f9;
 }
