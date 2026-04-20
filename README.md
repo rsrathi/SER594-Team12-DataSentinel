@@ -17,12 +17,12 @@ AI-powered data analytics platform — upload CSV/Excel datasets, ask questions 
 
 ## Services & Cost
 
-| Service | Cost | Purpose |
-|---------|------|---------|
-| PostgreSQL 15 | Free | User and dataset metadata |
-| ChromaDB 0.5.3 | Free | Vector store for RAG |
-| Embeddings (local) | Free | Default sentence-transformer via ChromaDB |
-| **Groq (Llama 3.3 70B)** | **Free tier** | Generates SQL from natural language queries |
+| Service | Purpose |
+|---------|---------|
+| PostgreSQL 15 | User and dataset metadata |
+| ChromaDB 0.5.3 | Vector store for RAG |
+| Embeddings (local) | Default sentence-transformer via ChromaDB |
+| Groq (Llama 3.3 70B) | Generates SQL from natural language queries |
 
 > You need a **Groq API key** (free) from https://console.groq.com to use the `/datasets/query` endpoint. All other features work without it.
 
