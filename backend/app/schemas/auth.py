@@ -5,7 +5,7 @@ class SignupRequest(BaseModel):
     """Request body for POST /auth/signup"""
 
     email: EmailStr
-    password: str = Field(min_length=8, description="Minimum 8 characters")
+    password: str = Field(min_length=8, max_length=72, description="Minimum 8, maximum 72 characters")
     user_type: str = Field(default="normal", description="User type: 'admin' or 'normal'")
 
 
