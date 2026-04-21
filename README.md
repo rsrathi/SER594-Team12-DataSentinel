@@ -73,7 +73,7 @@ Frontend runs at **http://localhost:5173**
 
 ## Demo Account
 
-Use these credentials to log in at **http://localhost:5173** — go to the **Log In** page (not Register):
+Use these credentials to log in at **http://localhost:5173**:
 
 | Field | Value |
 |-------|-------|
