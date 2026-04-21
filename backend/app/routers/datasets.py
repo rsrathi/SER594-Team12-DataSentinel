@@ -78,6 +78,21 @@ def list_datasets(request: Request, db: Session = Depends(get_db)):
     ]
 
 
+@router.delete("/{dataset_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_dataset(dataset_id: int, request: Request, db: Session = Depends(get_db)):
+    user: User = request.state.user
+    dataset = db.query(Dataset).filter(
+        Dataset.id == dataset_id,
+        Dataset.user_id == user.id,
+    ).first()
+    if not dataset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found.")
+    file_path = Path(dataset.file_path)
+    db.delete(dataset)
+    db.commit()
+    file_path.unlink(missing_ok=True)
+
+
 @router.post("/query", response_model=QueryResponse)
 def query_dataset(request: Request, payload: QueryRequest, db: Session = Depends(get_db)):
     user: User = request.state.user

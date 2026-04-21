@@ -42,3 +42,7 @@ export const queryDataset = async (payload: QueryRequest): Promise<QueryResponse
   const response = await api.post<QueryResponse>("/datasets/query", payload);
   return response.data;
 };
+
+export const deleteDataset = async (id: number): Promise<void> => {
+  await api.delete(`/datasets/${id}`);
+};

@@ -15,13 +15,12 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const state = location.state as LocationState;
-  const redirectTo = state?.from?.pathname ?? "/upload";
+  const redirectTo = state?.from?.pathname ?? "/";
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoading(true);
     setError(null);
-
     try {
       await login(email, password);
       navigate(redirectTo, { replace: true });
@@ -33,39 +32,52 @@ export default function LoginPage() {
   };
 
   return (
-    <section className="page-card">
-      <h1>Login</h1>
-      <form className="form-card" onSubmit={handleSubmit}>
-        <label className="form-field">
-          <span>Email</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
-        </label>
+    <div className="auth-layout">
+      <div className="auth-card">
+        <div className="auth-logo">
+          <div className="shield">🛡️</div>
+          <h1>DataSentinel</h1>
+          <p>Analytics platform powered by AI</p>
+        </div>
 
-        <label className="form-field">
-          <span>Password</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-        </label>
+        <form onSubmit={handleSubmit}>
+          {error && <div className="error-msg">{error}</div>}
 
-        {error && <p className="error-message">{error}</p>}
+          <div className="form-group">
+            <label htmlFor="email">Email address</label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              required
+            />
+          </div>
 
-        <button type="submit" className="primary-button" disabled={loading}>
-          {loading ? "Logging in…" : "Login"}
-        </button>
-      </form>
+          <div className="form-group">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              required
+            />
+          </div>
 
-      <p>
-        Don’t have an account? <Link to="/register">Register here</Link>.
-      </p>
-    </section>
+          <button type="submit" className="primary-btn" disabled={loading}>
+            {loading ? <><span className="spinner" />Logging in...</> : "Log In"}
+          </button>
+        </form>
+
+        <div className="auth-link">
+          Don't have an account? <Link to="/register">Create one</Link>
+        </div>
+      </div>
+    </div>
   );
 }

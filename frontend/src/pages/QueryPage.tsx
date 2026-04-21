@@ -1,5 +1,30 @@
 import { FormEvent, useEffect, useState } from "react";
+import {
+  BarChart, Bar, LineChart, Line,
+  XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+} from "recharts";
 import { listDatasets, queryDataset, DatasetResponse, QueryResponse } from "../services/datasets";
+import { IconPlay, IconSearch, IconBarChart } from "../components/Icons";
+
+const SUGGESTION_CHIPS = [
+  "What is the survival rate?",
+  "Show average age by class",
+  "How many null values per column?",
+  "Show the top 5 rows",
+  "Count rows by category",
+];
+
+/** Decide if data is chartable: needs at least one numeric + one label column */
+function detectChartData(rows: any[]): { labelKey: string; numericKeys: string[] } | null {
+  if (!rows || rows.length < 2) return null;
+  const keys = Object.keys(rows[0]);
+  const numericKeys = keys.filter((k) => rows.every((r) => r[k] !== null && !isNaN(Number(r[k]))));
+  const labelKeys = keys.filter((k) => !numericKeys.includes(k));
+  if (numericKeys.length === 0 || labelKeys.length === 0) return null;
+  return { labelKey: labelKeys[0], numericKeys: numericKeys.slice(0, 3) };
+}
+
+const CHART_COLORS = ["#10b981", "#2563eb", "#f59e0b", "#ef4444"];
 
 export default function QueryPage() {
   const [datasets, setDatasets] = useState<DatasetResponse[]>([]);
@@ -8,17 +33,15 @@ export default function QueryPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<QueryResponse | null>(null);
+  const [chartType, setChartType] = useState<"bar" | "line">("bar");
 
   useEffect(() => {
-    const fetchDatasets = async () => {
-      try {
-        const data = await listDatasets();
+    listDatasets()
+      .then((data) => {
         setDatasets(data);
-      } catch (err) {
-        setError("Failed to load datasets. Make sure you are logged in and have uploaded at least one dataset.");
-      }
-    };
-    fetchDatasets();
+        if (data.length > 0) setSelectedDatasetId(data[0].id);
+      })
+      .catch(() => setError("Failed to load datasets."));
   }, []);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -27,11 +50,9 @@ export default function QueryPage() {
       setError("Please select a dataset and enter a question.");
       return;
     }
-
     setLoading(true);
     setError(null);
     setResult(null);
-
     try {
       const data = await queryDataset({ dataset_id: selectedDatasetId, question });
       setResult(data);
@@ -42,77 +63,188 @@ export default function QueryPage() {
     }
   };
 
+  const chartInfo = result ? detectChartData(result.rows) : null;
+
   return (
-    <section className="page-card">
-      <h1>Query Dataset</h1>
-      <form className="form-card" onSubmit={handleSubmit}>
-        <label className="form-field">
-          <span>Select Dataset</span>
-          <select
-            value={selectedDatasetId || ""}
-            onChange={(event) => setSelectedDatasetId(Number(event.target.value) || null)}
-            required
-          >
-            <option value="">Choose a dataset...</option>
-            {datasets.map((dataset) => (
-              <option key={dataset.id} value={dataset.id}>
-                {dataset.filename} ({dataset.row_count} rows)
-              </option>
-            ))}
-          </select>
-        </label>
+    <>
+      <div className="page-header">
+        <h1>Ask Your Data</h1>
+        <p>Select a dataset, ask a question in plain English, and get SQL + charts + answers back.</p>
+      </div>
 
-        <label className="form-field">
-          <span>Question</span>
-          <textarea
-            value={question}
-            onChange={(event) => setQuestion(event.target.value)}
-            placeholder="e.g., What is the average price?"
-            required
-            rows={3}
-          />
-        </label>
+      <div className="two-col">
+        {/* ── Left: Input panel ── */}
+        <div className="card">
+          <form onSubmit={handleSubmit}>
+            <p className="step-label">Step 1 — Choose your dataset</p>
+            <select
+              className="dataset-select"
+              value={selectedDatasetId || ""}
+              onChange={(e) => setSelectedDatasetId(Number(e.target.value) || null)}
+              required
+            >
+              <option value="">Choose a dataset…</option>
+              {datasets.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.filename} ({d.row_count.toLocaleString()} rows)
+                </option>
+              ))}
+            </select>
 
-        {error && <p className="error-message">{error}</p>}
+            <p className="step-label" style={{ marginTop: 16 }}>Step 2 — Ask a question</p>
+            <textarea
+              className="query-textarea"
+              rows={4}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder='e.g., "What is the average age of female survivors?"'
+              required
+            />
 
-        <button type="submit" className="primary-button" disabled={loading}>
-          {loading ? "Querying..." : "Run Query"}
-        </button>
-      </form>
+            <p className="step-label" style={{ marginTop: 12 }}>Suggestions</p>
+            <div className="chip-row">
+              {SUGGESTION_CHIPS.map((chip) => (
+                <button key={chip} type="button" className="chip" onClick={() => setQuestion(chip)}>
+                  {chip}
+                </button>
+              ))}
+            </div>
 
-      {result && (
-        <div className="query-result">
-          <h2>Query Result</h2>
-          <p><strong>Question:</strong> {result.question}</p>
-          <p><strong>Generated SQL:</strong></p>
-          <pre className="sql-code">{result.sql}</pre>
-          <p><strong>Summary:</strong> {result.summary}</p>
-          {result.rows.length > 0 && (
+            {error && <div className="error-msg">{error}</div>}
+
+            <button type="submit" className="run-query-btn" disabled={loading}>
+              {loading ? (
+                <><span className="spinner" />Analysing…</>
+              ) : (
+                <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                  <IconPlay size={14} color="white" /> Run Query
+                </span>
+              )}
+            </button>
+          </form>
+        </div>
+
+        {/* ── Right: Results panel ── */}
+        <div className="card">
+          <p className="card-title">Your Answers &amp; Insights</p>
+
+          {!result && !loading && (
+            <div className="empty-state">
+              <div className="empty-icon"><IconSearch size={40} color="#d1d5db" /></div>
+              <p>Results will appear here after you run a query.</p>
+            </div>
+          )}
+
+          {loading && (
+            <div className="empty-state">
+              <div className="empty-icon">
+                <span className="spinner" style={{ width: 32, height: 32, borderWidth: 3, borderColor: "#d1d5db", borderTopColor: "#10b981" }} />
+              </div>
+              <p style={{ marginTop: 12 }}>Generating SQL and running query…</p>
+            </div>
+          )}
+
+          {result && (
             <>
-              <p><strong>Sample Rows:</strong></p>
-              <table className="result-table">
-                <thead>
-                  <tr>
-                    {Object.keys(result.rows[0]).map((key) => (
-                      <th key={key}>{key}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.rows.slice(0, 10).map((row, index) => (
-                    <tr key={index}>
-                      {Object.values(row).map((value, i) => (
-                        <td key={i}>{String(value)}</td>
+              <p className="result-label">Result Summary</p>
+              <p className="summary-box">{result.summary}</p>
+
+              <p className="result-label">Generated SQL</p>
+              <pre className="sql-block">{result.sql}</pre>
+
+              {/* Chart section */}
+              {chartInfo && (
+                <div className="chart-container">
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                    <p className="result-label" style={{ margin: 0, display: "flex", alignItems: "center", gap: 6 }}>
+                      <IconBarChart size={14} color="#6b7280" /> Chart
+                    </p>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      {(["bar", "line"] as const).map((t) => (
+                        <button
+                          key={t}
+                          onClick={() => setChartType(t)}
+                          style={{
+                            padding: "4px 12px",
+                            borderRadius: 6,
+                            border: "1.5px solid",
+                            borderColor: chartType === t ? "#10b981" : "#e5e7eb",
+                            background: chartType === t ? "#ecfdf5" : "white",
+                            color: chartType === t ? "#059669" : "#6b7280",
+                            fontSize: "0.78rem",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            fontFamily: "inherit",
+                          }}
+                        >
+                          {t.charAt(0).toUpperCase() + t.slice(1)}
+                        </button>
                       ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {result.rows.length > 10 && <p>... and {result.rows.length - 10} more rows</p>}
+                    </div>
+                  </div>
+                  <ResponsiveContainer width="100%" height={220}>
+                    {chartType === "bar" ? (
+                      <BarChart data={result.rows} margin={{ top: 4, right: 8, left: -10, bottom: 4 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
+                        <XAxis dataKey={chartInfo.labelKey} tick={{ fontSize: 11 }} />
+                        <YAxis tick={{ fontSize: 11 }} />
+                        <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+                        <Legend wrapperStyle={{ fontSize: 12 }} />
+                        {chartInfo.numericKeys.map((key, i) => (
+                          <Bar key={key} dataKey={key} fill={CHART_COLORS[i % CHART_COLORS.length]} radius={[4, 4, 0, 0]} />
+                        ))}
+                      </BarChart>
+                    ) : (
+                      <LineChart data={result.rows} margin={{ top: 4, right: 8, left: -10, bottom: 4 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
+                        <XAxis dataKey={chartInfo.labelKey} tick={{ fontSize: 11 }} />
+                        <YAxis tick={{ fontSize: 11 }} />
+                        <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+                        <Legend wrapperStyle={{ fontSize: 12 }} />
+                        {chartInfo.numericKeys.map((key, i) => (
+                          <Line key={key} type="monotone" dataKey={key} stroke={CHART_COLORS[i % CHART_COLORS.length]} strokeWidth={2} dot={{ r: 3 }} />
+                        ))}
+                      </LineChart>
+                    )}
+                  </ResponsiveContainer>
+                </div>
+              )}
+
+              {result.rows.length > 0 && (
+                <>
+                  <p className="result-label" style={{ marginTop: chartInfo ? 20 : 16 }}>Sample Data</p>
+                  <div style={{ overflowX: "auto" }}>
+                    <table className="result-table">
+                      <thead>
+                        <tr>
+                          {Object.keys(result.rows[0]).map((key) => (
+                            <th key={key}>{key}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {result.rows.slice(0, 10).map((row, i) => (
+                          <tr key={i}>
+                            {Object.values(row).map((val, j) => (
+                              <td key={j}>{String(val)}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {result.rows.length > 10 && (
+                    <p style={{ fontSize: "0.8rem", color: "#9ca3af", marginTop: 8 }}>
+                      Showing 10 of {result.rows.length} rows
+                    </p>
+                  )}
+                </>
+              )}
             </>
           )}
         </div>
-      )}
-    </section>
+      </div>
+    </>
   );
 }
+
