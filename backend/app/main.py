@@ -3,11 +3,31 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.core.middleware import JWTAuthMiddleware
-from app.database import Base, engine
+from app.core.security import hash_password
+from app.database import Base, SessionLocal, engine
 from app.models import dataset, user  # register tables with SQLAlchemy
+from app.models.user import User
 from app.routers import auth, datasets, docs
 
 Base.metadata.create_all(bind=engine)
+
+
+def seed_demo_user() -> None:
+    """Create the demo account if it doesn't already exist."""
+    db = SessionLocal()
+    try:
+        if not db.query(User).filter(User.email == "test@example.com").first():
+            db.add(User(
+                email="test@example.com",
+                hashed_password=hash_password("Test1234!"),
+                user_type="normal",
+            ))
+            db.commit()
+    finally:
+        db.close()
+
+
+seed_demo_user()
 
 app = FastAPI(
     title="DataSentinel API",
@@ -55,13 +75,8 @@ def configure_openapi():
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        settings.FRONTEND_URL,
-        "http://localhost:4173",  # Vite preview
-        "http://localhost:5173",  # Vite dev server
-        "http://localhost:3000",  # fallback
-    ],
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
