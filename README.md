@@ -62,6 +62,11 @@ JWT_SECRET=<run: python -c "import secrets; print(secrets.token_hex(32))">
 GROQ_API_KEY=<your free key from console.groq.com>
 ```
 
+> If you edit `.env` after the containers are already running, restart the backend to apply changes:
+> ```bash
+> docker-compose restart backend
+> ```
+
 ### 2. Start the backend (Docker)
 
 ```bash
