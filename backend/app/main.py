@@ -73,8 +73,6 @@ def configure_openapi():
     openapi_schema["security"] = [{"BearerAuth": []}]
     app.openapi_schema = openapi_schema
 
-app.add_middleware(JWTAuthMiddleware)
-
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -82,6 +80,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(JWTAuthMiddleware)
 
 app.include_router(auth.router)
 app.include_router(datasets.router)
