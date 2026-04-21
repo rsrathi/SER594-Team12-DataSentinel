@@ -2,21 +2,10 @@ import os
 
 import chromadb
 from chromadb.config import Settings as ChromaSettings
+from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
 
 SCHEMA_COLLECTION = "dataset_schemas"
 DOCS_COLLECTION = "documentation"
-
-
-def _make_embedding_fn():
-    api_key = os.getenv("OPENAI_API_KEY", "")
-    if api_key:
-        from chromadb.utils.embedding_functions import OpenAIEmbeddingFunction
-        return OpenAIEmbeddingFunction(
-            api_key=api_key,
-            model_name="text-embedding-ada-002",
-        )
-    from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
-    return DefaultEmbeddingFunction()
 
 
 def get_chroma_client() -> chromadb.ClientAPI:
@@ -36,7 +25,7 @@ def get_chroma_client() -> chromadb.ClientAPI:
 
 def get_schema_collection():
     client = get_chroma_client()
-    ef = _make_embedding_fn()
+    ef = DefaultEmbeddingFunction()
     return client.get_or_create_collection(
         name=SCHEMA_COLLECTION,
         embedding_function=ef,
@@ -46,7 +35,7 @@ def get_schema_collection():
 
 def get_docs_collection():
     client = get_chroma_client()
-    ef = _make_embedding_fn()
+    ef = DefaultEmbeddingFunction()
     return client.get_or_create_collection(
         name=DOCS_COLLECTION,
         embedding_function=ef,

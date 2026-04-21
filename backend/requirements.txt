@@ -28,7 +28,7 @@ chromadb==0.5.3
 numpy<2.0
 
 # LLM
-anthropic==0.28.0
+groq>=0.11.0
 
 # SQL execution
 duckdb==0.10.3
