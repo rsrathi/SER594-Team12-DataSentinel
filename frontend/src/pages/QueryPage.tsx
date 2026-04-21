@@ -32,14 +32,32 @@ function buildSuggestions(schema: any): string[] {
   return suggestions.slice(0, 5);
 }
 
+function normalizeRows(rows: any[]): any[] {
+  return rows.map((row) =>
+    Object.fromEntries(
+      Object.entries(row).map(([k, v]) => {
+        if (v === null || v === undefined || v === "") return [k, v];
+        const n = Number(v);
+        return [k, isNaN(n) ? v : n];
+      })
+    )
+  );
+}
+
 /** Decide if data is chartable: needs at least one numeric + one label column */
-function detectChartData(rows: any[]): { labelKey: string; numericKeys: string[] } | null {
-  if (!rows || rows.length < 2) return null;
-  const keys = Object.keys(rows[0]);
-  const numericKeys = keys.filter((k) => rows.every((r) => r[k] !== null && !isNaN(Number(r[k]))));
+function detectChartData(rows: any[]): { labelKey: string; numericKeys: string[]; chartRows: any[] } | null {
+  if (!rows || rows.length === 0) return null;
+  const normalized = normalizeRows(rows);
+  const keys = Object.keys(normalized[0]);
+  const numericKeys = keys.filter((k) => normalized.every((r) => r[k] === null || r[k] === undefined || typeof r[k] === "number"));
   const labelKeys = keys.filter((k) => !numericKeys.includes(k));
-  if (numericKeys.length === 0 || labelKeys.length === 0) return null;
-  return { labelKey: labelKeys[0], numericKeys: numericKeys.slice(0, 3) };
+  if (numericKeys.length === 0) return null;
+  // If no label column, use row index as label
+  const labelKey = labelKeys.length > 0 ? labelKeys[0] : "__index__";
+  const chartRows = labelKeys.length > 0
+    ? normalized
+    : normalized.map((r, i) => ({ __index__: i + 1, ...r }));
+  return { labelKey, numericKeys: numericKeys.slice(0, 3), chartRows };
 }
 
 const CHART_COLORS = ["#10b981", "#2563eb", "#f59e0b", "#ef4444"];
@@ -211,7 +229,7 @@ export default function QueryPage() {
                   </div>
                   <ResponsiveContainer width="100%" height={220}>
                     {chartType === "bar" ? (
-                      <BarChart data={result.rows} margin={{ top: 4, right: 8, left: -10, bottom: 4 }}>
+                      <BarChart data={chartInfo.chartRows} margin={{ top: 4, right: 8, left: -10, bottom: 4 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
                         <XAxis dataKey={chartInfo.labelKey} tick={{ fontSize: 11 }} />
                         <YAxis tick={{ fontSize: 11 }} />
@@ -222,7 +240,7 @@ export default function QueryPage() {
                         ))}
                       </BarChart>
                     ) : (
-                      <LineChart data={result.rows} margin={{ top: 4, right: 8, left: -10, bottom: 4 }}>
+                      <LineChart data={chartInfo.chartRows} margin={{ top: 4, right: 8, left: -10, bottom: 4 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
                         <XAxis dataKey={chartInfo.labelKey} tick={{ fontSize: 11 }} />
                         <YAxis tick={{ fontSize: 11 }} />
