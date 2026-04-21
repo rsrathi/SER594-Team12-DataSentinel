@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   BarChart, Bar, LineChart, Line,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -6,22 +6,59 @@ import {
 import { listDatasets, queryDataset, DatasetResponse, QueryResponse } from "../services/datasets";
 import { IconPlay, IconSearch, IconBarChart } from "../components/Icons";
 
-const SUGGESTION_CHIPS = [
-  "What is the survival rate?",
-  "Show average age by class",
-  "How many null values per column?",
-  "Show the top 5 rows",
-  "Count rows by category",
-];
+const NUMERIC_DTYPES = ["int64", "float64", "int32", "float32", "number"];
+
+function buildSuggestions(schema: any): string[] {
+  const cols: Array<{ name: string; dtype: string }> = Array.isArray(schema) ? schema : [];
+  const numericCols = cols.filter((c) => NUMERIC_DTYPES.includes(c.dtype));
+  const labelCols = cols.filter((c) => !NUMERIC_DTYPES.includes(c.dtype));
+
+  const suggestions: string[] = [];
+  suggestions.push("Show the top 10 rows");
+  suggestions.push("How many null values per column?");
+
+  if (labelCols.length > 0)
+    suggestions.push(`Count rows by ${labelCols[0].name}`);
+
+  if (numericCols.length > 0)
+    suggestions.push(`Show average ${numericCols[0].name}`);
+
+  if (numericCols.length > 0 && labelCols.length > 0)
+    suggestions.push(`Show ${numericCols[0].name} by ${labelCols[0].name}`);
+
+  if (numericCols.length > 1)
+    suggestions.push(`Compare ${numericCols[0].name} and ${numericCols[1].name}`);
+
+  return suggestions.slice(0, 5);
+}
+
+function normalizeRows(rows: any[]): any[] {
+  return rows.map((row) =>
+    Object.fromEntries(
+      Object.entries(row).map(([k, v]) => {
+        if (v === null || v === undefined || v === "") return [k, v];
+        const n = Number(v);
+        return [k, isNaN(n) ? v : n];
+      })
+    )
+  );
+}
 
 /** Decide if data is chartable: needs at least one numeric + one label column */
-function detectChartData(rows: any[]): { labelKey: string; numericKeys: string[] } | null {
-  if (!rows || rows.length < 2) return null;
-  const keys = Object.keys(rows[0]);
-  const numericKeys = keys.filter((k) => rows.every((r) => r[k] !== null && !isNaN(Number(r[k]))));
+function detectChartData(rows: any[]): { labelKey: string; numericKeys: string[]; chartRows: any[]; isCategorical: boolean } | null {
+  if (!rows || rows.length === 0) return null;
+  const normalized = normalizeRows(rows);
+  const keys = Object.keys(normalized[0]);
+  const numericKeys = keys.filter((k) => normalized.every((r) => r[k] === null || r[k] === undefined || typeof r[k] === "number"));
   const labelKeys = keys.filter((k) => !numericKeys.includes(k));
-  if (numericKeys.length === 0 || labelKeys.length === 0) return null;
-  return { labelKey: labelKeys[0], numericKeys: numericKeys.slice(0, 3) };
+  if (numericKeys.length === 0) return null;
+  // If no label column, use row index as label
+  const labelKey = labelKeys.length > 0 ? labelKeys[0] : "__index__";
+  const isCategorical = labelKeys.length > 0; // string labels = categorical, index = numeric sequence
+  const chartRows = labelKeys.length > 0
+    ? normalized
+    : normalized.map((r, i) => ({ __index__: i + 1, ...r }));
+  return { labelKey, numericKeys: numericKeys.slice(0, 3), chartRows, isCategorical };
 }
 
 const CHART_COLORS = ["#10b981", "#2563eb", "#f59e0b", "#ef4444"];
@@ -34,6 +71,11 @@ export default function QueryPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<QueryResponse | null>(null);
   const [chartType, setChartType] = useState<"bar" | "line">("bar");
+
+  const suggestionChips = useMemo(() => {
+    const dataset = datasets.find((d) => d.id === selectedDatasetId);
+    return dataset ? buildSuggestions(dataset.schema) : [];
+  }, [datasets, selectedDatasetId]);
 
   useEffect(() => {
     listDatasets()
@@ -56,6 +98,10 @@ export default function QueryPage() {
     try {
       const data = await queryDataset({ dataset_id: selectedDatasetId, question });
       setResult(data);
+      // Increment today's query count in localStorage
+      const today = new Date().toISOString().slice(0, 10);
+      const key = `datasentinel_queries_${today}`;
+      localStorage.setItem(key, String((parseInt(localStorage.getItem(key) || "0", 10) + 1)));
     } catch (err: any) {
       setError(err.response?.data?.detail || "Query failed. Please try again.");
     } finally {
@@ -103,7 +149,7 @@ export default function QueryPage() {
 
             <p className="step-label" style={{ marginTop: 12 }}>Suggestions</p>
             <div className="chip-row">
-              {SUGGESTION_CHIPS.map((chip) => (
+              {suggestionChips.map((chip) => (
                 <button key={chip} type="button" className="chip" onClick={() => setQuestion(chip)}>
                   {chip}
                 </button>
@@ -160,7 +206,9 @@ export default function QueryPage() {
                       <IconBarChart size={14} color="#6b7280" /> Chart
                     </p>
                     <div style={{ display: "flex", gap: 6 }}>
-                      {(["bar", "line"] as const).map((t) => (
+                      {((["bar", "line"] as const)
+                        .filter((t) => t === "bar" || !chartInfo.isCategorical)
+                      ).map((t) => (
                         <button
                           key={t}
                           onClick={() => setChartType(t)}
@@ -184,7 +232,7 @@ export default function QueryPage() {
                   </div>
                   <ResponsiveContainer width="100%" height={220}>
                     {chartType === "bar" ? (
-                      <BarChart data={result.rows} margin={{ top: 4, right: 8, left: -10, bottom: 4 }}>
+                      <BarChart data={chartInfo.chartRows} margin={{ top: 4, right: 8, left: -10, bottom: 4 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
                         <XAxis dataKey={chartInfo.labelKey} tick={{ fontSize: 11 }} />
                         <YAxis tick={{ fontSize: 11 }} />
@@ -195,14 +243,14 @@ export default function QueryPage() {
                         ))}
                       </BarChart>
                     ) : (
-                      <LineChart data={result.rows} margin={{ top: 4, right: 8, left: -10, bottom: 4 }}>
+                      <LineChart data={chartInfo.chartRows} margin={{ top: 4, right: 24, left: -10, bottom: 4 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-                        <XAxis dataKey={chartInfo.labelKey} tick={{ fontSize: 11 }} />
+                        <XAxis dataKey={chartInfo.labelKey} tick={{ fontSize: 11 }} padding={{ left: 20, right: 20 }} />
                         <YAxis tick={{ fontSize: 11 }} />
                         <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
                         <Legend wrapperStyle={{ fontSize: 12 }} />
                         {chartInfo.numericKeys.map((key, i) => (
-                          <Line key={key} type="monotone" dataKey={key} stroke={CHART_COLORS[i % CHART_COLORS.length]} strokeWidth={2} dot={{ r: 3 }} />
+                          <Line key={key} type="monotone" dataKey={key} stroke={CHART_COLORS[i % CHART_COLORS.length]} strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
                         ))}
                       </LineChart>
                     )}

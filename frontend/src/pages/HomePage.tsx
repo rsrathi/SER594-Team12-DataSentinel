@@ -109,12 +109,25 @@ function DatasetModal({
   );
 }
 
+function getTodayQueryCount(): number {
+  const today = new Date().toISOString().slice(0, 10);
+  return parseInt(localStorage.getItem(`datasentinel_queries_${today}`) || "0", 10);
+}
+
 export default function HomePage() {
   const [datasets, setDatasets] = useState<DatasetResponse[]>([]);
   const [selected, setSelected] = useState<DatasetResponse | null>(null);
+  const [queriesRunToday, setQueriesRunToday] = useState<number>(getTodayQueryCount());
 
   useEffect(() => {
     listDatasets().then(setDatasets).catch(() => {});
+    const handleVisibility = () => setQueriesRunToday(getTodayQueryCount());
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("focus", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("focus", handleVisibility);
+    };
   }, []);
 
   const handleDelete = async (id: number) => {
@@ -143,7 +156,7 @@ export default function HomePage() {
         <div className="stat-card">
           <div className="stat-icon green"><IconChat size={22} color="#059669" /></div>
           <div className="stat-info">
-            <h3>—</h3>
+            <h3>{queriesRunToday}</h3>
             <p>Queries Run Today</p>
           </div>
         </div>

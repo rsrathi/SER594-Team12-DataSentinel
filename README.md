@@ -1,6 +1,21 @@
 # DataSentinel
 
-AI-powered data analytics platform — upload CSV/Excel datasets, ask questions in plain English, and get SQL queries with answers back.
+DataSentinel is an AI-assisted data entry audit platform designed to identify data issues, generate SQL to validate data, and automate report creation for analyst and engineering roles. It reduces manual labor through computer automation, including schema alignment, conversational query completion, and consistent automated reporting — to improve confidence in audited data output.
+
+### What's implemented
+
+- **User authentication** — register, login, JWT-secured sessions
+- **Dataset upload** — CSV and Excel files with automatic schema extraction
+- **Conversational queries** — ask questions in plain English; Groq (Llama 3.3 70B) generates SQL, runs it, and returns a plain-language summary
+- **RAG context** — uploaded dataset schemas are embedded into ChromaDB to improve query accuracy
+- **Chart visualisation** — Charts auto-generated from query results
+- **Documentation ingestion** — upload `.txt`/`.md`/`.rst` data dictionaries into the RAG store
+
+### Still to implement
+
+- **Schema alignment automation** — detect and flag mismatches between uploaded datasets and expected schemas
+- **Automated report creation** — scheduled or on-demand audit reports exportable as PDF/Excel
+- **Consistency reporting** — cross-dataset validation and anomaly highlighting for accountable, repeatable audits
 
 **Repo:** https://github.com/sakshi-agx17/SER594-Team12-DataSentinel
 
