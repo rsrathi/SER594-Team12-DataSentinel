@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   BarChart, Bar, LineChart, Line,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -6,13 +6,31 @@ import {
 import { listDatasets, queryDataset, DatasetResponse, QueryResponse } from "../services/datasets";
 import { IconPlay, IconSearch, IconBarChart } from "../components/Icons";
 
-const SUGGESTION_CHIPS = [
-  "What is the survival rate?",
-  "Show average age by class",
-  "How many null values per column?",
-  "Show the top 5 rows",
-  "Count rows by category",
-];
+const NUMERIC_DTYPES = ["int64", "float64", "int32", "float32", "number"];
+
+function buildSuggestions(schema: any): string[] {
+  const cols: Array<{ name: string; dtype: string }> = Array.isArray(schema) ? schema : [];
+  const numericCols = cols.filter((c) => NUMERIC_DTYPES.includes(c.dtype));
+  const labelCols = cols.filter((c) => !NUMERIC_DTYPES.includes(c.dtype));
+
+  const suggestions: string[] = [];
+  suggestions.push("Show the top 10 rows");
+  suggestions.push("How many null values per column?");
+
+  if (labelCols.length > 0)
+    suggestions.push(`Count rows by ${labelCols[0].name}`);
+
+  if (numericCols.length > 0)
+    suggestions.push(`Show average ${numericCols[0].name}`);
+
+  if (numericCols.length > 0 && labelCols.length > 0)
+    suggestions.push(`Show ${numericCols[0].name} by ${labelCols[0].name}`);
+
+  if (numericCols.length > 1)
+    suggestions.push(`Compare ${numericCols[0].name} and ${numericCols[1].name}`);
+
+  return suggestions.slice(0, 5);
+}
 
 /** Decide if data is chartable: needs at least one numeric + one label column */
 function detectChartData(rows: any[]): { labelKey: string; numericKeys: string[] } | null {
@@ -34,6 +52,11 @@ export default function QueryPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<QueryResponse | null>(null);
   const [chartType, setChartType] = useState<"bar" | "line">("bar");
+
+  const suggestionChips = useMemo(() => {
+    const dataset = datasets.find((d) => d.id === selectedDatasetId);
+    return dataset ? buildSuggestions(dataset.schema) : [];
+  }, [datasets, selectedDatasetId]);
 
   useEffect(() => {
     listDatasets()
@@ -107,7 +130,7 @@ export default function QueryPage() {
 
             <p className="step-label" style={{ marginTop: 12 }}>Suggestions</p>
             <div className="chip-row">
-              {SUGGESTION_CHIPS.map((chip) => (
+              {suggestionChips.map((chip) => (
                 <button key={chip} type="button" className="chip" onClick={() => setQuestion(chip)}>
                   {chip}
                 </button>
