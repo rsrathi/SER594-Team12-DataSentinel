@@ -71,6 +71,17 @@ Frontend runs at **http://localhost:5173**
 
 ---
 
+## Demo Account
+
+Use these credentials to log in at **http://localhost:5173**:
+
+| Field | Value |
+|-------|-------|
+| Email | `test@example.com` |
+| Password | `Test1234!` |
+
+---
+
 ## API Usage
 
 All endpoints except `/auth/signup`, `/auth/login`, and `/health` require a `Bearer` token.

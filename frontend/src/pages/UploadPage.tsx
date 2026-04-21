@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { uploadDataset } from "../services/datasets";
+import { IconUpload, IconFile } from "../components/Icons";
 
 export default function UploadPage() {
   const [file, setFile] = useState<File | null>(null);
@@ -31,25 +32,61 @@ export default function UploadPage() {
   };
 
   return (
-    <section className="page-card">
-      <h1>Dataset Upload</h1>
-      <form className="form-card" onSubmit={handleSubmit}>
-        <label className="form-field">
-          <span>Select dataset file</span>
+    <>
+      <div className="page-header">
+        <h1>Upload Dataset</h1>
+        <p>Upload a CSV or Excel file to start querying it with natural language.</p>
+      </div>
+
+      <div className="card">
+        <form onSubmit={handleSubmit}>
+          <label
+            className="upload-zone"
+            htmlFor="file-input"
+            style={{ display: "block", cursor: "pointer" }}
+          >
+            <div className="upload-icon" style={{ display: "flex", justifyContent: "center" }}>
+              <IconUpload size={48} color="#9ca3af" />
+            </div>
+            <p><strong>Click to choose a file</strong></p>
+            <p>or drag and drop here</p>
+            <small>Supported: CSV, XLSX, XLS</small>
+          </label>
           <input
+            id="file-input"
             type="file"
             accept=".csv,.xlsx,.xls"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            style={{ display: "none" }}
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
-        </label>
 
-        {error && <p className="error-message">{error}</p>}
-        {message && <p className="success-message">{message}</p>}
+          {file && (
+            <div className="selected-file">
+              <IconFile size={18} color="#059669" />
+              <span>{file.name}</span>
+              <span style={{ marginLeft: "auto", color: "#9ca3af", fontSize: "0.8rem" }}>
+                {(file.size / 1024).toFixed(1)} KB
+              </span>
+            </div>
+          )}
 
-        <button type="submit" className="primary-button" disabled={loading || !file}>
-          {loading ? "Uploading…" : "Upload Dataset"}
-        </button>
-      </form>
-    </section>
+          {error && <div className="error-msg" style={{ marginTop: 16 }}>{error}</div>}
+          {message && <div className="success-msg" style={{ marginTop: 16 }}>{message}</div>}
+
+          <button
+            type="submit"
+            className="run-query-btn"
+            style={{ marginTop: 20 }}
+            disabled={loading || !file}
+          >
+            {loading ? (<><span className="spinner" />Uploading…</>) : (
+              <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                <IconUpload size={16} color="white" /> Upload Dataset
+              </span>
+            )}
+          </button>
+        </form>
+      </div>
+    </>
   );
 }
