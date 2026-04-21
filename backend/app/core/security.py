@@ -7,11 +7,16 @@ from app.core.config import settings
 
 
 def hash_password(plain_password: str) -> str:
-    return bcrypt.hashpw(plain_password.encode(), bcrypt.gensalt()).decode()
+    """Hash a plain-text password using bcrypt."""
+    # bcrypt has a 72-byte limit - truncate to avoid errors
+    truncated = plain_password[:72] if len(plain_password.encode()) > 72 else plain_password
+    return pwd_context.hash(truncated)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return bcrypt.checkpw(plain_password.encode(), hashed_password.encode())
+    """Check a plain-text password against a stored bcrypt hash."""
+    truncated = plain_password[:72] if len(plain_password.encode()) > 72 else plain_password
+    return pwd_context.verify(truncated, hashed_password)
 
 
 def create_access_token(subject: str) -> str:
