@@ -45,7 +45,7 @@ function normalizeRows(rows: any[]): any[] {
 }
 
 /** Decide if data is chartable: needs at least one numeric + one label column */
-function detectChartData(rows: any[]): { labelKey: string; numericKeys: string[]; chartRows: any[] } | null {
+function detectChartData(rows: any[]): { labelKey: string; numericKeys: string[]; chartRows: any[]; isCategorical: boolean } | null {
   if (!rows || rows.length === 0) return null;
   const normalized = normalizeRows(rows);
   const keys = Object.keys(normalized[0]);
@@ -54,10 +54,11 @@ function detectChartData(rows: any[]): { labelKey: string; numericKeys: string[]
   if (numericKeys.length === 0) return null;
   // If no label column, use row index as label
   const labelKey = labelKeys.length > 0 ? labelKeys[0] : "__index__";
+  const isCategorical = labelKeys.length > 0; // string labels = categorical, index = numeric sequence
   const chartRows = labelKeys.length > 0
     ? normalized
     : normalized.map((r, i) => ({ __index__: i + 1, ...r }));
-  return { labelKey, numericKeys: numericKeys.slice(0, 3), chartRows };
+  return { labelKey, numericKeys: numericKeys.slice(0, 3), chartRows, isCategorical };
 }
 
 const CHART_COLORS = ["#10b981", "#2563eb", "#f59e0b", "#ef4444"];
@@ -205,7 +206,9 @@ export default function QueryPage() {
                       <IconBarChart size={14} color="#6b7280" /> Chart
                     </p>
                     <div style={{ display: "flex", gap: 6 }}>
-                      {(["bar", "line"] as const).map((t) => (
+                      {((["bar", "line"] as const)
+                        .filter((t) => t === "bar" || !chartInfo.isCategorical)
+                      ).map((t) => (
                         <button
                           key={t}
                           onClick={() => setChartType(t)}
@@ -240,14 +243,14 @@ export default function QueryPage() {
                         ))}
                       </BarChart>
                     ) : (
-                      <LineChart data={chartInfo.chartRows} margin={{ top: 4, right: 8, left: -10, bottom: 4 }}>
+                      <LineChart data={chartInfo.chartRows} margin={{ top: 4, right: 24, left: -10, bottom: 4 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-                        <XAxis dataKey={chartInfo.labelKey} tick={{ fontSize: 11 }} />
+                        <XAxis dataKey={chartInfo.labelKey} tick={{ fontSize: 11 }} padding={{ left: 20, right: 20 }} />
                         <YAxis tick={{ fontSize: 11 }} />
                         <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
                         <Legend wrapperStyle={{ fontSize: 12 }} />
                         {chartInfo.numericKeys.map((key, i) => (
-                          <Line key={key} type="monotone" dataKey={key} stroke={CHART_COLORS[i % CHART_COLORS.length]} strokeWidth={2} dot={{ r: 3 }} />
+                          <Line key={key} type="monotone" dataKey={key} stroke={CHART_COLORS[i % CHART_COLORS.length]} strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
                         ))}
                       </LineChart>
                     )}
