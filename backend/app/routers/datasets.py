@@ -1,7 +1,10 @@
 import json
+import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+
+logger = logging.getLogger(__name__)
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -63,7 +66,10 @@ async def upload_dataset(
     db.commit()
     db.refresh(dataset)
 
-    index_dataset_schema(dataset.id, schema_to_text(file.filename, schema))
+    try:
+        index_dataset_schema(dataset.id, schema_to_text(file.filename, schema))
+    except Exception as e:
+        logger.warning("ChromaDB indexing failed for dataset %s: %s", dataset.id, e)
 
     return DatasetResponse(id=dataset.id, filename=dataset.filename, row_count=dataset.row_count, schema=schema)
 
