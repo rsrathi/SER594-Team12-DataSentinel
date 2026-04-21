@@ -56,6 +56,10 @@ export default function QueryPage() {
     try {
       const data = await queryDataset({ dataset_id: selectedDatasetId, question });
       setResult(data);
+      // Increment today's query count in localStorage
+      const today = new Date().toISOString().slice(0, 10);
+      const key = `datasentinel_queries_${today}`;
+      localStorage.setItem(key, String((parseInt(localStorage.getItem(key) || "0", 10) + 1)));
     } catch (err: any) {
       setError(err.response?.data?.detail || "Query failed. Please try again.");
     } finally {
