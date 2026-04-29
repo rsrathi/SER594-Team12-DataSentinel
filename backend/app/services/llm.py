@@ -21,7 +21,9 @@ RETRIEVED CONTEXT:
 RULES:
 - Only use column names that exist in the schema above.
 - Return ONLY a JSON object with two keys: "sql" and "summary".
-- "sql" must be a single valid SQL SELECT statement (use the table name "df").
+- "sql" must be a single valid DuckDB SQL SELECT statement (use the table name "df").
+- If a column name contains spaces or special characters, wrap it in double quotes, for example "mean radius".
+- Do not use MySQL backticks for identifiers.
 - "summary" must be 1-2 plain English sentences explaining the result.
 - Do not include markdown, code fences, or any other text outside the JSON.
 
@@ -36,7 +38,7 @@ def query_llm(system_prompt: str, user_question: str) -> dict:
         response = client.chat.completions.create(
             model=settings.GROQ_MODEL,
             messages=messages,
-            max_tokens=1024,
+            max_tokens=2048,
         )
         return response.choices[0].message.content.strip()
 
