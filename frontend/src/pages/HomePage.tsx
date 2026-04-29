@@ -1,0 +1,239 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { listDatasets, deleteDataset, DatasetResponse } from "../services/datasets";
+import {
+  IconDatabase,
+  IconChat,
+  IconBarChart,
+  IconUpload,
+  IconChevronRight,
+  IconClose,
+  IconSun,
+  IconTrash,
+} from "../components/Icons";
+
+function DatasetModal({
+  dataset,
+  onClose,
+  onDelete,
+}: {
+  dataset: DatasetResponse;
+  onClose: () => void;
+  onDelete: (id: number) => Promise<void>;
+}) {
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const handleDelete = async () => {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setDeleting(true);
+    await onDelete(dataset.id);
+    setDeleting(false);
+  };
+  const columns = Object.entries(dataset.schema || {});
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2>{dataset.filename}</h2>
+          <button className="modal-close" onClick={onClose} aria-label="Close">
+            <IconClose size={16} color="#6b7280" />
+          </button>
+        </div>
+        <div className="modal-body">
+          <p style={{ margin: "0 0 16px", fontSize: "0.875rem", color: "#6b7280" }}>
+            <strong style={{ color: "#111827" }}>{dataset.row_count.toLocaleString()}</strong> rows &nbsp;·&nbsp;{" "}
+            <strong style={{ color: "#111827" }}>{columns.length}</strong> columns
+          </p>
+          {columns.length > 0 ? (
+            <table className="schema-table">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                </tr>
+              </thead>
+              <tbody>
+                {columns.map(([col, type]) => (
+                  <tr key={col}>
+                    <td style={{ fontWeight: 500 }}>{col}</td>
+                    <td><span className="type-badge">{String(type)}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p style={{ color: "#9ca3af", fontSize: "0.875rem" }}>No schema info available.</p>
+          )}
+          <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
+            <Link
+              to="/query"
+              className="run-query-btn"
+              style={{ flex: 1, textAlign: "center" }}
+              onClick={onClose}
+            >
+              Query this dataset
+            </Link>
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "10px 16px",
+                borderRadius: 8,
+                border: "1.5px solid",
+                borderColor: confirmDelete ? "#ef4444" : "#fca5a5",
+                background: confirmDelete ? "#ef4444" : "#fff1f2",
+                color: confirmDelete ? "white" : "#ef4444",
+                fontWeight: 600,
+                fontSize: "0.875rem",
+                cursor: deleting ? "not-allowed" : "pointer",
+                fontFamily: "inherit",
+                whiteSpace: "nowrap",
+                opacity: deleting ? 0.6 : 1,
+              }}
+            >
+              <IconTrash size={14} color={confirmDelete ? "white" : "#ef4444"} />
+              {deleting ? "Deleting…" : confirmDelete ? "Confirm delete" : "Delete"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function getTodayQueryCount(): number {
+  const today = new Date().toISOString().slice(0, 10);
+  return parseInt(localStorage.getItem(`datasentinel_queries_${today}`) || "0", 10);
+}
+
+export default function HomePage() {
+  const [datasets, setDatasets] = useState<DatasetResponse[]>([]);
+  const [selected, setSelected] = useState<DatasetResponse | null>(null);
+  const [queriesRunToday, setQueriesRunToday] = useState<number>(getTodayQueryCount());
+
+  useEffect(() => {
+    listDatasets().then(setDatasets).catch(() => {});
+    const handleVisibility = () => setQueriesRunToday(getTodayQueryCount());
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("focus", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("focus", handleVisibility);
+    };
+  }, []);
+
+  const handleDelete = async (id: number) => {
+    await deleteDataset(id);
+    setDatasets((prev) => prev.filter((d) => d.id !== id));
+    setSelected(null);
+  };
+
+  return (
+    <>
+      <div className="page-header">
+        <h1 style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <IconSun size={28} color="#f59e0b" /> Welcome back!
+        </h1>
+        <p>Here's an overview of your DataSentinel workspace.</p>
+      </div>
+
+      <div className="stats-grid">
+        <div className="stat-card">
+          <div className="stat-icon blue"><IconDatabase size={22} color="#2563eb" /></div>
+          <div className="stat-info">
+            <h3>{datasets.length}</h3>
+            <p>Active Datasets</p>
+          </div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-icon green"><IconChat size={22} color="#059669" /></div>
+          <div className="stat-info">
+            <h3>{queriesRunToday}</h3>
+            <p>Queries Run Today</p>
+          </div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-icon orange"><IconBarChart size={22} color="#d97706" /></div>
+          <div className="stat-info">
+            <h3>Groq</h3>
+            <p>LLM Provider</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="two-col">
+        <div className="card">
+          <p className="card-title">Your Datasets</p>
+          {datasets.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-icon"><IconDatabase size={40} color="#d1d5db" /></div>
+              <p>No datasets yet.</p>
+              <p style={{ marginTop: 8 }}>
+                <Link to="/upload" style={{ color: "#10b981", fontWeight: 600 }}>
+                  Upload your first dataset →
+                </Link>
+              </p>
+            </div>
+          ) : (
+            <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
+              {datasets.map((d) => (
+                <li key={d.id}>
+                  <button className="dataset-row" onClick={() => setSelected(d)}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <div className="dataset-dot" />
+                      <div>
+                        <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#111827" }}>{d.filename}</div>
+                        <div style={{ fontSize: "0.78rem", color: "#9ca3af" }}>{d.row_count.toLocaleString()} rows · {Object.keys(d.schema || {}).length} columns</div>
+                      </div>
+                    </div>
+                    <IconChevronRight size={16} color="#9ca3af" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="card">
+          <p className="card-title">Quick Actions</p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <Link to="/upload" className="run-query-btn" style={{ textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+              <IconUpload size={16} color="white" /> Upload a Dataset
+            </Link>
+            <Link
+              to="/query"
+              className="run-query-btn"
+              style={{ textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "#2563eb" }}
+            >
+              <IconChat size={16} color="white" /> Ask Your Data
+            </Link>
+          </div>
+          <div style={{ marginTop: 24 }}>
+            <p className="card-title">How it works</p>
+            {[
+              { icon: <IconUpload size={16} color="#10b981" />, text: "Upload a CSV or Excel dataset" },
+              { icon: <IconChat size={16} color="#10b981" />, text: "Ask a question in plain English" },
+              { icon: <IconBarChart size={16} color="#10b981" />, text: "Get SQL, charts and a plain-language answer" },
+            ].map(({ icon, text }, i) => (
+              <div key={i} style={{ display: "flex", gap: 10, marginBottom: 10, alignItems: "flex-start" }}>
+                <span style={{ marginTop: 2 }}>{icon}</span>
+                <span style={{ fontSize: "0.875rem", color: "#4b5563" }}>{text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {selected && <DatasetModal dataset={selected} onClose={() => setSelected(null)} onDelete={handleDelete} />}
+    </>
+  );
+}
+

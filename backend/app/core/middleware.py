@@ -12,6 +12,10 @@ class JWTAuthMiddleware(BaseHTTPMiddleware):
     
 
     async def dispatch(self, request: Request, call_next):
+        # Pass CORS preflight requests through immediately
+        if request.method == "OPTIONS":
+            return await call_next(request)
+
         # Define public paths
         path = request.url.path
 

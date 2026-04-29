@@ -1,22 +1,21 @@
 from datetime import datetime, timedelta, timezone
 
+import bcrypt
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 
 from app.core.config import settings
-
-# bcrypt context for password hashing
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def hash_password(plain_password: str) -> str:
     """Hash a plain-text password using bcrypt."""
-    return pwd_context.hash(plain_password)
+    truncated = plain_password[:72] if len(plain_password.encode()) > 72 else plain_password
+    return bcrypt.hashpw(truncated.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Check a plain-text password against a stored bcrypt hash."""
-    return pwd_context.verify(plain_password, hashed_password)
+    truncated = plain_password[:72] if len(plain_password.encode()) > 72 else plain_password
+    return bcrypt.checkpw(truncated.encode(), hashed_password.encode())
 
 
 def create_access_token(subject: str) -> str:
