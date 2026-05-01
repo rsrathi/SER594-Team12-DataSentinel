@@ -3,8 +3,6 @@ import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
-
-logger = logging.getLogger(__name__)
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -14,12 +12,36 @@ from app.schemas.dataset import DatasetResponse, QueryRequest, QueryResponse
 from app.services.ingestion import extract_schema, load_dataframe, save_upload, schema_to_text
 from app.services.llm import build_system_prompt, query_llm
 from app.services.rag import index_dataset_schema, retrieve_context
-from app.services.sql_runner import execute_sql
+from app.services.sql_runner import execute_sql, normalize_sql_for_duckdb, quote_identifier, quote_literal
 
 router = APIRouter(prefix="/datasets", tags=["Datasets"])
+logger = logging.getLogger(__name__)
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls"}
 MAX_FILE_SIZE_MB = 50
+
+
+def _is_null_count_question(question: str) -> bool:
+    normalized = question.strip().lower()
+    return "null" in normalized and (
+        "per column" in normalized
+        or "each column" in normalized
+        or "all column" in normalized
+        or "every column" in normalized
+    )
+
+
+def _build_null_count_query(schema: list[dict]) -> str:
+    selects = []
+    for column in schema:
+        name = column["name"]
+        selects.append(
+            "SELECT "
+            f"{quote_literal(name)} AS column_name, "
+            f"SUM(CASE WHEN {quote_identifier(name)} IS NULL THEN 1 ELSE 0 END) AS null_count "
+            "FROM df"
+        )
+    return "\nUNION ALL\n".join(selects)
 
 
 @router.post("/upload", response_model=DatasetResponse, status_code=status.HTTP_201_CREATED)
@@ -111,27 +133,35 @@ def query_dataset(request: Request, payload: QueryRequest, db: Session = Depends
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found.")
 
     schema = json.loads(dataset.schema_json)
-    schema_text = schema_to_text(dataset.filename, schema)
-    context_chunks = retrieve_context(dataset.id, payload.question, n_results=5)
-    system_prompt = build_system_prompt(schema_text, context_chunks)
+    if _is_null_count_question(payload.question):
+        sql = _build_null_count_query(schema)
+        summary = "This query returns the number of null values found in each column."
+    else:
+        schema_text = schema_to_text(dataset.filename, schema)
+        context_chunks = retrieve_context(dataset.id, payload.question, n_results=5)
+        system_prompt = build_system_prompt(schema_text, context_chunks)
+
+        try:
+            llm_result = query_llm(system_prompt, payload.question)
+        except Exception as e:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"LLM error: {e}")
+
+        schema_columns = [column["name"] for column in schema]
+        sql = normalize_sql_for_duckdb(llm_result["sql"], schema_columns)
+        summary = llm_result["summary"]
 
     try:
-        llm_result = query_llm(system_prompt, payload.question)
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"LLM error: {e}")
-
-    try:
-        rows = execute_sql(dataset.file_path, llm_result["sql"])
+        rows = execute_sql(dataset.file_path, sql)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"SQL execution error: {e}. Generated SQL: {llm_result['sql']}",
+            detail=f"SQL execution error: {e}. Generated SQL: {sql}",
         )
 
     return QueryResponse(
         dataset_id=dataset.id,
         question=payload.question,
-        sql=llm_result["sql"],
-        summary=llm_result["summary"],
+        sql=sql,
+        summary=summary,
         rows=rows,
     )
