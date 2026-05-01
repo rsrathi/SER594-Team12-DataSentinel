@@ -48,6 +48,7 @@ app = FastAPI(
         {"name": "Authentication", "description": "User authentication endpoints"},
         {"name": "Datasets", "description": "CSV/Excel upload and schema inspection"},
         {"name": "Documentation", "description": "Documentation ingestion into ChromaDB"},
+        {"name": "Query", "description": "Dataset question answering and SQL execution"},
         {"name": "Health", "description": "Health check endpoints"},
     ],
 )
