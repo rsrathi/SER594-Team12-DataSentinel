@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models.audit_log import AuditLog
 from app.models.dataset import Dataset
 from app.models.user import User
 from app.schemas.dataset import DatasetResponse, QueryRequest, QueryResponse
@@ -157,6 +158,17 @@ def query_dataset(request: Request, payload: QueryRequest, db: Session = Depends
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"SQL execution error: {e}. Generated SQL: {sql}",
         )
+
+    audit_log = AuditLog(
+        user_id=user.id,
+        dataset_id=dataset.id,
+        question=payload.question,
+        sql_generated=sql,
+        critique_triggered=False,
+        row_count_returned=len(rows),
+    )
+    db.add(audit_log)
+    db.commit()
 
     return QueryResponse(
         dataset_id=dataset.id,

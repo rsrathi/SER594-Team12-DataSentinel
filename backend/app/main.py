@@ -5,9 +5,9 @@ from app.core.config import settings
 from app.core.middleware import JWTAuthMiddleware
 from app.core.security import hash_password
 from app.database import Base, SessionLocal, engine
-from app.models import dataset, user  # register tables with SQLAlchemy
+from app.models import audit_log, dataset, user  # register tables with SQLAlchemy
 from app.models.user import User
-from app.routers import auth, datasets, docs
+from app.routers import audit_log, auth, datasets, docs
 
 Base.metadata.create_all(bind=engine)
 
@@ -47,6 +47,7 @@ app = FastAPI(
     openapi_tags=[
         {"name": "Authentication", "description": "User authentication endpoints"},
         {"name": "Datasets", "description": "CSV/Excel upload and schema inspection"},
+        {"name": "Audit Log", "description": "User query audit history"},
         {"name": "Documentation", "description": "Documentation ingestion into ChromaDB"},
         {"name": "Query", "description": "Dataset question answering and SQL execution"},
         {"name": "Health", "description": "Health check endpoints"},
@@ -86,6 +87,7 @@ app.add_middleware(JWTAuthMiddleware)
 
 app.include_router(auth.router)
 app.include_router(datasets.router)
+app.include_router(audit_log.router)
 app.include_router(docs.router)
 
 
