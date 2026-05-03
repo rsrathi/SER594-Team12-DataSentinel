@@ -164,6 +164,7 @@ def query_dataset(request: Request, payload: QueryRequest, db: Session = Depends
         dataset_id=dataset.id,
         question=payload.question,
         sql_generated=sql,
+        summary=summary,
         critique_triggered=False,
         row_count_returned=len(rows),
     )

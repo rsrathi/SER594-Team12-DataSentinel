@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
 
+from typing import Optional
+
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -26,11 +28,22 @@ class AuditLog(Base):
     sql_generated: Mapped[str] = mapped_column(Text, nullable=False)
     critique_triggered: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     row_count_returned: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+
+    dataset = relationship("Dataset", lazy="joined")
+
+    @property
+    def status(self) -> str:
+        return "Critique Requested" if self.critique_triggered else "Completed"
+
+    @property
+    def dataset_filename(self) -> Optional[str]:
+        return self.dataset.filename if self.dataset is not None else None
 
     def __repr__(self) -> str:
         return f"<AuditLog id={self.id} user_id={self.user_id} dataset_id={self.dataset_id}>"
