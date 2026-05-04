@@ -27,6 +27,8 @@ class AuditLog(Base):
     question: Mapped[str] = mapped_column(Text, nullable=False)
     sql_generated: Mapped[str] = mapped_column(Text, nullable=False)
     critique_triggered: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    sql_revised: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    critique_issues: Mapped[str] = mapped_column(Text, nullable=False, default="")
     row_count_returned: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(
@@ -39,7 +41,11 @@ class AuditLog(Base):
 
     @property
     def status(self) -> str:
-        return "Critique Requested" if self.critique_triggered else "Completed"
+        if not self.critique_triggered:
+            return "Completed"
+        if self.sql_revised:
+            return "Critique: SQL Revised"
+        return "Critique: No Change"
 
     @property
     def dataset_filename(self) -> Optional[str]:

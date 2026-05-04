@@ -1,0 +1,27 @@
+[
+  {
+    "dataset_file": "eval/fixtures/iris.csv",
+    "question": "What is the average sepal length?",
+    "expected_columns": ["sepal_length"]
+  },
+  {
+    "dataset_file": "eval/fixtures/iris.csv",
+    "question": "How many rows have petal width greater than 1.5?",
+    "expected_columns": ["petal_width"]
+  },
+  {
+    "dataset_file": "eval/fixtures/iris.csv",
+    "question": "What are the distinct species?",
+    "expected_columns": ["species"]
+  },
+  {
+    "dataset_file": "eval/fixtures/iris.csv",
+    "question": "Show the top 5 rows with the largest petal length",
+    "expected_columns": ["petal_length"]
+  },
+  {
+    "dataset_file": "eval/fixtures/iris.csv",
+    "question": "What is the count of each species?",
+    "expected_columns": ["species"]
+  }
+]
