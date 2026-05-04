@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect, text
 
 from app.core.config import settings
 from app.core.middleware import JWTAuthMiddleware
@@ -10,6 +11,26 @@ from app.models.user import User
 from app.routers import audit_log, auth, datasets, docs
 
 Base.metadata.create_all(bind=engine)
+
+
+def ensure_existing_schema() -> None:
+    """Add columns expected by current models when using create_all without migrations."""
+    with engine.begin() as conn:
+        inspector = inspect(conn)
+        tables = set(inspector.get_table_names())
+
+        if "audit_logs" in tables:
+            columns = {column["name"] for column in inspector.get_columns("audit_logs")}
+            if "summary" not in columns:
+                conn.execute(text("ALTER TABLE audit_logs ADD COLUMN summary TEXT NOT NULL DEFAULT ''"))
+
+        if "datasets" in tables:
+            columns = {column["name"] for column in inspector.get_columns("datasets")}
+            if "original_filename" not in columns:
+                conn.execute(text("ALTER TABLE datasets ADD COLUMN original_filename VARCHAR NOT NULL DEFAULT ''"))
+
+
+ensure_existing_schema()
 
 
 def seed_demo_user() -> None:
@@ -69,7 +90,7 @@ def configure_openapi():
             "type": "http",
             "scheme": "bearer",
             "bearerFormat": "JWT",
-            "description": "Enter your JWT token in the format: Bearer <token>"
+            "description": "Paste only the access_token value. Swagger adds the Bearer prefix automatically."
         }
     }
     openapi_schema["security"] = [{"BearerAuth": []}]
@@ -81,6 +102,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 app.add_middleware(JWTAuthMiddleware)

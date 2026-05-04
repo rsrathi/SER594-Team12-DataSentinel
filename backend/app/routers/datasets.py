@@ -81,6 +81,7 @@ async def upload_dataset(
     dataset = Dataset(
         user_id=user.id,
         filename=file.filename,
+        original_filename=file.filename,
         file_path=str(file_path),
         schema_json=json.dumps(schema),
         row_count=row_count,

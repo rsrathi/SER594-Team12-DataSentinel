@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { listAuditLogs, AuditLogResponse } from "../services/auditLog";
-import { IconSearch } from "../components/Icons";
+import { downloadAuditLogReport, listAuditLogs, AuditExportFormat, AuditLogResponse } from "../services/auditLog";
+import { IconDownload, IconSearch } from "../components/Icons";
 
 export default function AuditLogPage() {
   const [logs, setLogs] = useState<AuditLogResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState<AuditExportFormat | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -17,11 +18,45 @@ export default function AuditLogPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const handleExport = async (format: AuditExportFormat) => {
+    setExporting(format);
+    setError(null);
+    try {
+      await downloadAuditLogReport(format);
+    } catch {
+      setError("Failed to download audit report. Please try again.");
+    } finally {
+      setExporting(null);
+    }
+  };
+
   return (
     <>
-      <div className="page-header">
-        <h1>Query Audit Log</h1>
-        <p>Review your past questions, SQL, results, status, and generated summaries.</p>
+      <div className="page-header page-header-row">
+        <div>
+          <h1>Query Audit Log</h1>
+          <p>Review your past questions, SQL, results, status, and generated summaries.</p>
+        </div>
+        <div className="page-actions">
+          <button
+            type="button"
+            className="action-btn"
+            onClick={() => handleExport("xlsx")}
+            disabled={loading || exporting !== null}
+            title="Download Excel report"
+          >
+            <IconDownload size={16} /> {exporting === "xlsx" ? "Exporting..." : "Excel"}
+          </button>
+          <button
+            type="button"
+            className="action-btn secondary"
+            onClick={() => handleExport("pdf")}
+            disabled={loading || exporting !== null}
+            title="Download PDF report"
+          >
+            <IconDownload size={16} /> {exporting === "pdf" ? "Exporting..." : "PDF"}
+          </button>
+        </div>
       </div>
 
       <div className="card" style={{ padding: 20 }}>

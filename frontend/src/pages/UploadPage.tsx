@@ -25,7 +25,15 @@ export default function UploadPage() {
       setFile(null);
       (event.target as HTMLFormElement).reset();
     } catch (err: any) {
-      setError(err.response?.data?.detail || "Upload failed. Please try again.");
+      const detail = err.response?.data?.detail;
+      const status = err.response?.status;
+      if (typeof detail === "string") {
+        setError(detail);
+      } else if (status) {
+        setError(`Upload failed with status ${status}. Please try again.`);
+      } else {
+        setError("Upload failed. Check that the backend is running and you are logged in.");
+      }
     } finally {
       setLoading(false);
     }
