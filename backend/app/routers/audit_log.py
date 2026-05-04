@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.models.audit_log import AuditLog
@@ -21,6 +21,7 @@ def get_audit_log(
 
     return (
         db.query(AuditLog)
+        .options(joinedload(AuditLog.dataset))
         .filter(AuditLog.user_id == user.id)
         .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
         .offset(offset)

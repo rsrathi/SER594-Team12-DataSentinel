@@ -4,10 +4,11 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import UploadPage from "./pages/UploadPage";
 import QueryPage from "./pages/QueryPage";
+import AuditLogPage from "./pages/AuditLogPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { useAuth } from "./context/AuthContext";
-import { IconGrid, IconUpload, IconChat, IconLogout, IconShield } from "./components/Icons";
+import { IconGrid, IconUpload, IconChat, IconLogout, IconShield, IconFile } from "./components/Icons";
 
 function Sidebar() {
   const { logout } = useAuth();
@@ -32,6 +33,9 @@ function Sidebar() {
         </Link>
         <Link to="/query" className={`nav-item ${isActive("/query") ? "active" : ""}`}>
           <IconChat size={17} className="nav-icon" /> Ask Your Data
+        </Link>
+        <Link to="/audit-log" className={`nav-item ${isActive("/audit-log") ? "active" : ""}`}>
+          <IconFile size={17} className="nav-icon" /> Audit Log
         </Link>
       </nav>
 
@@ -84,6 +88,14 @@ function App() {
         element={
           <ProtectedRoute>
             <AppLayout><QueryPage /></AppLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/audit-log"
+        element={
+          <ProtectedRoute>
+            <AppLayout><AuditLogPage /></AppLayout>
           </ProtectedRoute>
         }
       />
