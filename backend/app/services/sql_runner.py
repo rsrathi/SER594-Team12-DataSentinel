@@ -24,7 +24,7 @@ def normalize_sql_for_duckdb(sql: str, columns: Iterable[str] | None = None) -> 
     """Convert common LLM SQL dialect choices into DuckDB-compatible SQL."""
     normalized = _BACKTICK_IDENTIFIER_RE.sub(lambda match: quote_identifier(match.group(1)), sql)
 
-    if not columns:
+    if columns is None:
         return normalized
 
     for column in sorted(columns, key=len, reverse=True):

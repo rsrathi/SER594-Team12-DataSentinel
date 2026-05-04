@@ -14,6 +14,7 @@ class Dataset(Base):
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     filename: Mapped[str] = mapped_column(String, nullable=False)
+    original_filename: Mapped[str] = mapped_column(String, nullable=False)
     file_path: Mapped[str] = mapped_column(String, nullable=False)
     # JSON string: list of {name, dtype, nullable, sample_values}
     schema_json: Mapped[str] = mapped_column(Text, nullable=False)
