@@ -1,10 +1,97 @@
+import abc
 import json
 import re
-
-from groq import Groq
+import threading
 
 from app.core.config import settings
 
+
+# ---------------------------------------------------------------------------
+# Token usage tracking
+# ---------------------------------------------------------------------------
+
+_usage_lock = threading.Lock()
+_token_usage: list[dict] = []
+
+
+def get_token_usage_summary() -> dict:
+    """Return aggregate token usage across all LLM calls in this process."""
+    with _usage_lock:
+        entries = list(_token_usage)
+    if not entries:
+        return {"total_calls": 0, "total_prompt_tokens": 0, "total_completion_tokens": 0, "total_tokens": 0}
+    return {
+        "total_calls": len(entries),
+        "total_prompt_tokens": sum(u["prompt_tokens"] for u in entries),
+        "total_completion_tokens": sum(u["completion_tokens"] for u in entries),
+        "total_tokens": sum(u["total_tokens"] for u in entries),
+    }
+
+
+def _record_usage(prompt_tokens: int, completion_tokens: int, total_tokens: int) -> None:
+    with _usage_lock:
+        _token_usage.append({
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": total_tokens,
+        })
+
+
+# ---------------------------------------------------------------------------
+# Provider-agnostic LLM abstraction
+# ---------------------------------------------------------------------------
+
+class LLMClient(abc.ABC):
+    """Provider-agnostic LLM interface. Swap providers by changing LLM_PROVIDER in config."""
+
+    @abc.abstractmethod
+    def chat(self, messages: list[dict], max_tokens: int = 2048) -> str:
+        """Send a list of messages and return the assistant's reply as a string."""
+
+
+class GroqLLMClient(LLMClient):
+    """Groq implementation of LLMClient with automatic token tracking and one retry."""
+
+    def __init__(self) -> None:
+        from groq import Groq
+        self._client = Groq(api_key=settings.GROQ_API_KEY)
+        self._model = settings.GROQ_MODEL
+
+    def chat(self, messages: list[dict], max_tokens: int = 2048) -> str:
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            try:
+                response = self._client.chat.completions.create(
+                    model=self._model,
+                    messages=messages,
+                    max_tokens=max_tokens,
+                )
+                usage = response.usage
+                if usage:
+                    _record_usage(usage.prompt_tokens, usage.completion_tokens, usage.total_tokens)
+                return response.choices[0].message.content.strip()
+            except Exception as exc:
+                last_exc = exc
+        raise RuntimeError(f"Groq API call failed after 2 attempts: {last_exc}") from last_exc
+
+
+_PROVIDER_MAP: dict[str, type[LLMClient]] = {
+    "groq": GroqLLMClient,
+}
+
+
+def get_llm_client() -> LLMClient:
+    """Return an LLMClient instance for the configured provider."""
+    provider = settings.LLM_PROVIDER.lower()
+    cls = _PROVIDER_MAP.get(provider)
+    if cls is None:
+        raise ValueError(f"Unknown LLM provider: {provider!r}. Supported: {list(_PROVIDER_MAP)}")
+    return cls()
+
+
+# ---------------------------------------------------------------------------
+# Prompts
+# ---------------------------------------------------------------------------
 
 _CRITIQUE_SYSTEM_PROMPT = """You are a SQL validation assistant for DuckDB.
 You will be given a SQL query and the dataset schema. Your job is to validate the SQL.
@@ -50,21 +137,12 @@ Example response:
 
 
 def query_llm(system_prompt: str, user_question: str) -> dict:
-    client = Groq(api_key=settings.GROQ_API_KEY)
-
-    def _call(messages: list[dict]) -> str:
-        response = client.chat.completions.create(
-            model=settings.GROQ_MODEL,
-            messages=messages,
-            max_tokens=2048,
-        )
-        return response.choices[0].message.content.strip()
-
+    client = get_llm_client()
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_question},
     ]
-    raw = _call(messages)
+    raw = client.chat(messages, max_tokens=2048)
 
     try:
         result = json.loads(raw)
@@ -77,7 +155,8 @@ def query_llm(system_prompt: str, user_question: str) -> dict:
             {"role": "assistant", "content": raw},
             {"role": "user", "content": "Your response was not valid JSON. Return ONLY a JSON object with keys 'sql' and 'summary'. No other text."},
         ]
-        return json.loads(_call(messages))
+        raw2 = client.chat(messages, max_tokens=2048)
+        return json.loads(raw2)
 
 
 class CritiqueResult:
@@ -97,7 +176,7 @@ def critique_sql(sql: str, schema_text: str) -> CritiqueResult:
     Returns a CritiqueResult indicating whether the SQL is valid,
     what issues were found, and a (possibly revised) SQL string.
     """
-    client = Groq(api_key=settings.GROQ_API_KEY)
+    client = get_llm_client()
 
     user_message = f"""SCHEMA:
 {schema_text}
@@ -110,12 +189,7 @@ SQL TO VALIDATE:
         {"role": "user", "content": user_message},
     ]
 
-    response = client.chat.completions.create(
-        model=settings.GROQ_MODEL,
-        messages=messages,
-        max_tokens=1024,
-    )
-    raw = response.choices[0].message.content.strip()
+    raw = client.chat(messages, max_tokens=1024)
 
     # Strip accidental markdown fences
     raw = re.sub(r"^```[a-zA-Z]*\n?", "", raw)
