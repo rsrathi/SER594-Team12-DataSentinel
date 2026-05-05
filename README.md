@@ -13,6 +13,18 @@ DataSentinel is an AI-assisted data entry audit platform designed to identify da
 
 ---
 
+## Live Deployment
+
+| Component | URL |
+|-----------|-----|
+| Frontend | https://datasentinel.vercel.app |
+| Backend API | https://datasentinel-backend.onrender.com |
+| Swagger UI | https://datasentinel-backend.onrender.com/docs |
+
+> **Note:** The backend is on Render's free tier and may take ~30–50 seconds to respond after a period of inactivity (cold start). The first request will be slow; subsequent ones are fast.
+
+---
+
 ## Architecture
 
 See [`docs/Architecture Diagram.pdf`](docs/Architecture%20Diagram.pdf) for the full system architecture including components, data flow, and AI pipeline.
