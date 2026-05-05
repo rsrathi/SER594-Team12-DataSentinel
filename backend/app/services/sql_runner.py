@@ -20,11 +20,29 @@ def quote_literal(value: str) -> str:
     return f"'{value.replace(chr(39), chr(39) * 2)}'"
 
 
+_TABLE_REF_RE = re.compile(
+    r'(?i)\b(FROM|JOIN)\s+(["\[]?[\w.]+["\]]?)',
+)
+
+
+def _force_table_name_to_df(sql: str) -> str:
+    """Replace every FROM/JOIN table reference that is not 'df' with 'df'."""
+    def _replace(match: re.Match) -> str:
+        keyword = match.group(1)
+        table = match.group(2).strip('"[]')
+        if table.upper() == "DF":
+            return match.group(0)
+        return f"{keyword} df"
+
+    return _TABLE_REF_RE.sub(_replace, sql)
+
+
 def normalize_sql_for_duckdb(sql: str, columns: Iterable[str] | None = None) -> str:
     """Convert common LLM SQL dialect choices into DuckDB-compatible SQL."""
     normalized = _BACKTICK_IDENTIFIER_RE.sub(lambda match: quote_identifier(match.group(1)), sql)
+    normalized = _force_table_name_to_df(normalized)
 
-    if not columns:
+    if columns is None:
         return normalized
 
     for column in sorted(columns, key=len, reverse=True):
