@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+import uuid
 
 from app.core.security import create_access_token
 from app.database import Base, engine, get_db
@@ -62,3 +63,37 @@ def client():
     test_client = TestClient(app)
     yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def isolated_client(monkeypatch):
+    """Create a test client with routes and middleware using the test database."""
+    import app.core.middleware as middleware
+
+    monkeypatch.setattr(middleware, "SessionLocal", TestingSessionLocal)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    test_client = TestClient(app)
+    yield test_client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def auth_client(isolated_client):
+    """Return an authenticated test client and headers for protected endpoints."""
+    email = f"apiuser_{uuid.uuid4().hex[:8]}@example.com"
+    response = isolated_client.post(
+        "/auth/signup",
+        json={"email": email, "password": "password123", "user_type": "normal"},
+    )
+    assert response.status_code == 201
+    token = response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    return isolated_client, headers, email
