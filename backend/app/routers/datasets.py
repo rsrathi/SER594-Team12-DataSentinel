@@ -9,8 +9,17 @@ from app.database import get_db
 from app.models.audit_log import AuditLog
 from app.models.dataset import Dataset
 from app.models.user import User
-from app.schemas.dataset import DatasetResponse, QueryRequest, QueryResponse
+from app.schemas.dataset import (
+    DatasetResponse,
+    DtypeMismatchItem,
+    NullableMismatchItem,
+    QueryRequest,
+    QueryResponse,
+    SchemaValidateRequest,
+    SchemaValidateResponse,
+)
 from app.services.ingestion import extract_schema, load_dataframe, save_upload, schema_to_text
+from app.services.schema_alignment import compare_expected_to_uploaded
 from app.services.llm import build_system_prompt, critique_sql, query_llm
 from app.services.rag import index_dataset_schema, retrieve_context
 from app.services.sql_runner import execute_sql, normalize_sql_for_duckdb, quote_identifier, quote_literal
@@ -106,6 +115,61 @@ def list_datasets(request: Request, db: Session = Depends(get_db)):
         DatasetResponse(id=d.id, filename=d.filename, row_count=d.row_count, schema=json.loads(d.schema_json))
         for d in datasets
     ]
+
+
+@router.post("/{dataset_id}/schema/validate", response_model=SchemaValidateResponse)
+def validate_expected_schema(
+    dataset_id: int,
+    request: Request,
+    body: SchemaValidateRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Compare the dataset's inferred upload schema to a caller-provided expected schema.
+    Returns missing/extra columns, dtype and nullable mismatches, and plain-language messages.
+    """
+    user: User = request.state.user
+    dataset = db.query(Dataset).filter(
+        Dataset.id == dataset_id,
+        Dataset.user_id == user.id,
+    ).first()
+    if not dataset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found.")
+
+    uploaded = json.loads(dataset.schema_json)
+    result = compare_expected_to_uploaded(body.expected_schema, uploaded)
+
+    expected_distinct = len({c.name.strip() for c in body.expected_schema})
+
+    return SchemaValidateResponse(
+        aligned=result.aligned,
+        dataset_id=dataset.id,
+        dataset_filename=dataset.filename,
+        expected_column_count=expected_distinct,
+        uploaded_column_count=len(uploaded),
+        duplicate_expected_names=result.duplicate_expected_names,
+        missing_columns=result.missing_columns,
+        extra_columns=result.extra_columns,
+        dtype_mismatches=[
+            DtypeMismatchItem(
+                column_name=m.column_name,
+                expected_dtype=m.expected_dtype,
+                uploaded_dtype=m.uploaded_dtype,
+                expected_normalized=m.expected_normalized,
+                uploaded_normalized=m.uploaded_normalized,
+            )
+            for m in result.dtype_mismatches
+        ],
+        nullable_mismatches=[
+            NullableMismatchItem(
+                column_name=n.column_name,
+                expected_nullable=n.expected_nullable,
+                uploaded_nullable=n.uploaded_nullable,
+            )
+            for n in result.nullable_mismatches
+        ],
+        messages=result.messages,
+    )
 
 
 @router.delete("/{dataset_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -62,7 +62,8 @@ app = FastAPI(
                 "- Login: `POST /auth/login`\n"
                 "- Upload dataset: `POST /datasets/upload`\n"
                 "- Ingest docs: `POST /docs/upload`\n"
-                "- List datasets: `GET /datasets`\n",
+                "- List datasets: `GET /datasets`\n"
+                "- Validate expected vs uploaded schema: `POST /datasets/{dataset_id}/schema/validate`\n",
     version="0.2.0",
     security=[{"BearerAuth": {}}],
     openapi_tags=[

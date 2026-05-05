@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class DatasetResponse(BaseModel):
@@ -19,3 +19,55 @@ class QueryResponse(BaseModel):
     sql: str
     summary: str
     rows: list[dict]
+
+
+class ExpectedSchemaColumn(BaseModel):
+    """One column in the user's expected dataset contract."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(..., min_length=1, description="Exact column header as it should appear in the file.")
+    dtype: str | None = Field(
+        default=None,
+        description='Optional pandas-style type (e.g. "int64", "float64", "object"); compared loosely to the ingest dtype.',
+    )
+    nullable: bool | None = Field(
+        default=None,
+        description="If set, compared to ingest nullability (inferred whether any sampled values were null).",
+    )
+
+
+class SchemaValidateRequest(BaseModel):
+    expected_schema: list[ExpectedSchemaColumn] = Field(
+        ...,
+        min_length=1,
+        description="Ordered list of expected columns — name set must match uploaded headers for alignment.",
+    )
+
+
+class DtypeMismatchItem(BaseModel):
+    column_name: str
+    expected_dtype: str
+    uploaded_dtype: str
+    expected_normalized: str
+    uploaded_normalized: str
+
+
+class NullableMismatchItem(BaseModel):
+    column_name: str
+    expected_nullable: bool
+    uploaded_nullable: bool
+
+
+class SchemaValidateResponse(BaseModel):
+    aligned: bool
+    dataset_id: int
+    dataset_filename: str
+    expected_column_count: int
+    uploaded_column_count: int
+    duplicate_expected_names: list[str]
+    missing_columns: list[str]
+    extra_columns: list[str]
+    dtype_mismatches: list[DtypeMismatchItem]
+    nullable_mismatches: list[NullableMismatchItem]
+    messages: list[str]
