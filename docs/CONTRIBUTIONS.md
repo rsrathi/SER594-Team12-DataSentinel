@@ -28,7 +28,7 @@
 | Audit Log Frontend | Implemented audit log frontend view |
 | Schema Validation | Expected vs. uploaded schema validation endpoint |
 | CI/CD | GitHub Actions CI pipeline: run backend pytest on push and pull request | gitignore for SQLite test databases and pytest artifacts |
-| Documentation | Updated README | Updated Contributions.md
+| Documentation | Updated README and Contributions
 
 ---
 
