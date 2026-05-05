@@ -88,39 +88,14 @@ def test_build_system_prompt_includes_schema_context_and_rules():
 def test_query_llm_retries_after_invalid_json(monkeypatch):
     calls = []
 
-    class FakeCompletions:
-        def create(self, **kwargs):
-            calls.append(kwargs["messages"])
-            content = "not json" if len(calls) == 1 else json.dumps(
-                {"sql": "SELECT * FROM df", "summary": "Returns rows."}
-            )
+    class FakeLLMClient:
+        def chat(self, messages, max_tokens=2048):
+            calls.append(messages)
+            if len(calls) == 1:
+                return "not json"
+            return json.dumps({"sql": "SELECT * FROM df", "summary": "Returns rows."})
 
-            class Message:
-                pass
-
-            class Choice:
-                pass
-
-            message = Message()
-            message.content = content
-            choice = Choice()
-            choice.message = message
-
-            class Response:
-                pass
-
-            response = Response()
-            response.choices = [choice]
-            return response
-
-    class FakeChat:
-        completions = FakeCompletions()
-
-    class FakeGroq:
-        def __init__(self, api_key):
-            self.chat = FakeChat()
-
-    monkeypatch.setattr("app.services.llm.Groq", FakeGroq)
+    monkeypatch.setattr("app.services.llm.get_llm_client", lambda: FakeLLMClient())
 
     result = query_llm("system prompt", "question")
 

@@ -1,8 +1,11 @@
+import time
+
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.core.dependencies import bearer_scheme
+from app.core.metrics import record_request
 from app.core.security import decode_access_token
 from app.database import SessionLocal
 from app.models.user import User
@@ -21,6 +24,10 @@ class JWTAuthMiddleware(BaseHTTPMiddleware):
 
         # Allow health check without authentication
         if path == "/health":
+            return await call_next(request)
+
+        # Allow /metrics without authentication (evaluation reporting)
+        if path == "/metrics":
             return await call_next(request)
 
         # Allow /auth/signup and /auth/login without authentication
@@ -78,3 +85,19 @@ class JWTAuthMiddleware(BaseHTTPMiddleware):
 
         # Token is valid, proceed to the endpoint
         return await call_next(request)
+
+
+class MetricsMiddleware(BaseHTTPMiddleware):
+    """Records per-request latency and status code for /metrics reporting."""
+
+    async def dispatch(self, request: Request, call_next):
+        start = time.perf_counter()
+        response = await call_next(request)
+        duration_ms = (time.perf_counter() - start) * 1000
+        record_request(
+            path=request.url.path,
+            method=request.method,
+            status_code=response.status_code,
+            duration_ms=duration_ms,
+        )
+        return response

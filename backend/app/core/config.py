@@ -18,6 +18,9 @@ class Settings(BaseSettings):
 
     UPLOAD_DIR: str = "/data/uploads"
 
+    # LLM provider — swap to any key in _PROVIDER_MAP in services/llm.py
+    LLM_PROVIDER: str = "groq"
+
     # Groq LLM (free tier — https://console.groq.com)
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "llama-3.3-70b-versatile"

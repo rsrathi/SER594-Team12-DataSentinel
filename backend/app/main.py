@@ -3,12 +3,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, text
 
 from app.core.config import settings
-from app.core.middleware import JWTAuthMiddleware
+from app.core.middleware import JWTAuthMiddleware, MetricsMiddleware
 from app.core.security import hash_password
 from app.database import Base, SessionLocal, engine
 from app.models import audit_log, dataset, user  # register tables with SQLAlchemy
 from app.models.user import User
-from app.routers import audit_log, auth, datasets, docs
+from app.routers import audit_log, auth, datasets, docs, metrics
 
 Base.metadata.create_all(bind=engine)
 
@@ -107,11 +107,14 @@ app.add_middleware(
 )
 
 app.add_middleware(JWTAuthMiddleware)
+# MetricsMiddleware is outermost — times the full request pipeline
+app.add_middleware(MetricsMiddleware)
 
 app.include_router(auth.router)
 app.include_router(datasets.router)
 app.include_router(audit_log.router)
 app.include_router(docs.router)
+app.include_router(metrics.router)
 
 
 @app.get("/health", tags=["Health"])
