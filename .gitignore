@@ -29,3 +29,8 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+
+# SQLite (pytest / local CI artifacts; do not commit)
+backend/*.db
+backend/.chroma_ci/
+backend/.uploads_ci/
