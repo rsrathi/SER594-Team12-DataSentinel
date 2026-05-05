@@ -38,6 +38,13 @@ def test_upload_rejects_unsupported_file_type(auth_client):
 def test_query_dataset_writes_audit_log(auth_client, monkeypatch):
     client, headers, _ = auth_client
     monkeypatch.setattr("app.routers.datasets.index_dataset_schema", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        "app.routers.datasets.query_llm",
+        lambda system_prompt, question: {
+            "sql": "SELECT name, value FROM df ORDER BY name",
+            "summary": "Returns uploaded rows.",
+        },
+    )
     dataset_id = client.post("/datasets/upload", headers=headers, files=_csv_file()).json()["id"]
 
     query = client.post(
