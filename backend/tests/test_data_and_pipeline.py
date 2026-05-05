@@ -39,7 +39,7 @@ def test_audit_log_model_exposes_status_and_dataset_filename(db_session):
     db_session.commit()
     db_session.refresh(log)
 
-    assert log.status == "Critique Requested"
+    assert log.status == "Critique: No Change"
     assert log.dataset_filename == "model.csv"
 
 

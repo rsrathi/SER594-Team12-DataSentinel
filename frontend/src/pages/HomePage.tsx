@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { listDatasets, deleteDataset, DatasetResponse } from "../services/datasets";
+import {
+  listDatasets,
+  deleteDataset,
+  DatasetResponse,
+  validateDatasetSchema,
+  ExpectedSchemaColumnPayload,
+  SchemaValidateResponse,
+} from "../services/datasets";
 import {
   IconDatabase,
   IconChat,
@@ -21,8 +28,36 @@ function DatasetModal({
   onClose: () => void;
   onDelete: (id: number) => Promise<void>;
 }) {
+  const EXAMPLE_EXPECTED_SCHEMA = `[
+  { "name": "id", "dtype": "int64", "nullable": false },
+  { "name": "name", "dtype": "object", "nullable": true }
+]`;
+
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [schemaJsonInput, setSchemaJsonInput] = useState(EXAMPLE_EXPECTED_SCHEMA);
+  const [schemaChecking, setSchemaChecking] = useState(false);
+  const [schemaCheckError, setSchemaCheckError] = useState<string | null>(null);
+  const [schemaCheckResult, setSchemaCheckResult] = useState<SchemaValidateResponse | null>(null);
+
+  useEffect(() => {
+    const cols = Array.isArray(dataset.schema) ? dataset.schema : [];
+    const suggested =
+      cols.length > 0
+        ? JSON.stringify(
+            cols.map((c) => ({
+              name: c.name,
+              dtype: c.dtype,
+              nullable: Boolean(c.nullable),
+            })),
+            null,
+            2
+          )
+        : EXAMPLE_EXPECTED_SCHEMA;
+    setSchemaJsonInput(suggested);
+    setSchemaCheckError(null);
+    setSchemaCheckResult(null);
+  }, [dataset.id]);
 
   const handleDelete = async () => {
     if (!confirmDelete) {
@@ -33,7 +68,33 @@ function DatasetModal({
     await onDelete(dataset.id);
     setDeleting(false);
   };
-  const columns = Object.entries(dataset.schema || {});
+
+  const handleValidateSchema = async () => {
+    setSchemaChecking(true);
+    setSchemaCheckError(null);
+    setSchemaCheckResult(null);
+    try {
+      const parsed = JSON.parse(schemaJsonInput) as unknown;
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        throw new Error("Paste a JSON array with at least one column object `{ \"name\": \"...\" }`.");
+      }
+      for (const entry of parsed) {
+        if (typeof entry !== "object" || entry === null || !("name" in entry)) {
+          throw new Error('Each column must be an object with a "name" field.');
+        }
+      }
+      const result = await validateDatasetSchema(dataset.id, parsed as ExpectedSchemaColumnPayload[]);
+      setSchemaCheckResult(result);
+    } catch (e: unknown) {
+      const msg =
+        e instanceof SyntaxError ? "Invalid JSON — check commas and quoting." : (e as Error).message;
+      setSchemaCheckError(msg);
+    } finally {
+      setSchemaChecking(false);
+    }
+  };
+
+  const columns = Array.isArray(dataset.schema) ? dataset.schema : [];
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -55,13 +116,15 @@ function DatasetModal({
                 <tr>
                   <th>Column</th>
                   <th>Type</th>
+                  <th>Nullable</th>
                 </tr>
               </thead>
               <tbody>
-                {columns.map(([col, type]) => (
-                  <tr key={col}>
-                    <td style={{ fontWeight: 500 }}>{col}</td>
-                    <td><span className="type-badge">{String(type)}</span></td>
+                {columns.map((col) => (
+                  <tr key={col.name}>
+                    <td style={{ fontWeight: 500 }}>{col.name}</td>
+                    <td><span className="type-badge">{col.dtype}</span></td>
+                    <td>{col.nullable ? "Yes" : "No"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -69,6 +132,81 @@ function DatasetModal({
           ) : (
             <p style={{ color: "#9ca3af", fontSize: "0.875rem" }}>No schema info available.</p>
           )}
+          <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid #e5e7eb" }}>
+            <p style={{ fontWeight: 600, marginBottom: 8 }}>Validate against expected schema</p>
+            <p style={{ fontSize: "0.8rem", color: "#6b7280", marginBottom: 10 }}>
+              Paste a JSON array of columns (optional <code>dtype</code>, <code>nullable</code>). Names must match the file exactly.
+            </p>
+            <textarea
+              value={schemaJsonInput}
+              onChange={(e) => setSchemaJsonInput(e.target.value)}
+              rows={6}
+              spellCheck={false}
+              style={{
+                width: "100%",
+                fontFamily: "ui-monospace, monospace",
+                fontSize: "0.8rem",
+                padding: 12,
+                borderRadius: 8,
+                border: "1px solid #d1d5db",
+                resize: "vertical",
+                boxSizing: "border-box",
+              }}
+            />
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 10 }}>
+              <button
+                type="button"
+                className="run-query-btn"
+                style={{
+                  flex: "0 0 auto",
+                  paddingLeft: 18,
+                  paddingRight: 18,
+                  background: schemaChecking ? "#93c5af" : undefined,
+                  cursor: schemaChecking ? "wait" : "pointer",
+                  opacity: schemaChecking ? 0.85 : 1,
+                }}
+                disabled={schemaChecking}
+                onClick={handleValidateSchema}
+              >
+                {schemaChecking ? "Checking…" : "Validate schema"}
+              </button>
+              {schemaCheckResult && (
+                <span
+                  style={{
+                    fontSize: "0.85rem",
+                    fontWeight: 600,
+                    color: schemaCheckResult.aligned ? "#059669" : "#dc2626",
+                  }}
+                >
+                  {schemaCheckResult.aligned ? "Aligned ✓" : "Mismatches found"}
+                </span>
+              )}
+            </div>
+            {schemaCheckError && (
+              <div className="error-msg" style={{ marginTop: 12 }}>
+                {schemaCheckError}
+              </div>
+            )}
+            {schemaCheckResult && (
+              <ul
+                style={{
+                  marginTop: 12,
+                  paddingLeft: 18,
+                  fontSize: "0.84rem",
+                  color: "#374151",
+                  lineHeight: 1.5,
+                  maxHeight: 180,
+                  overflowY: "auto",
+                }}
+              >
+                {schemaCheckResult.messages.map((m, i) => (
+                  <li key={i} style={{ marginBottom: 6 }}>
+                    {m}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
             <Link
               to="/query"
@@ -191,7 +329,9 @@ export default function HomePage() {
                       <div className="dataset-dot" />
                       <div>
                         <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#111827" }}>{d.filename}</div>
-                        <div style={{ fontSize: "0.78rem", color: "#9ca3af" }}>{d.row_count.toLocaleString()} rows · {Object.keys(d.schema || {}).length} columns</div>
+                        <div style={{ fontSize: "0.78rem", color: "#9ca3af" }}>
+                          {d.row_count.toLocaleString()} rows · {Array.isArray(d.schema) ? d.schema.length : 0} columns
+                        </div>
                       </div>
                     </div>
                     <IconChevronRight size={16} color="#9ca3af" />

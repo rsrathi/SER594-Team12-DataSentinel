@@ -1,10 +1,47 @@
 import api from "./api";
 
+export interface DatasetColumnInfo {
+  name: string;
+  dtype: string;
+  nullable: boolean;
+  sample_values?: string[];
+}
+
 export interface DatasetResponse {
   id: number;
   filename: string;
   row_count: number;
-  schema: Record<string, any>;
+  schema: DatasetColumnInfo[];
+}
+
+export interface ExpectedSchemaColumnPayload {
+  name: string;
+  dtype?: string | null;
+  nullable?: boolean | null;
+}
+
+export interface SchemaValidateResponse {
+  aligned: boolean;
+  dataset_id: number;
+  dataset_filename: string;
+  expected_column_count: number;
+  uploaded_column_count: number;
+  duplicate_expected_names: string[];
+  missing_columns: string[];
+  extra_columns: string[];
+  dtype_mismatches: Array<{
+    column_name: string;
+    expected_dtype: string;
+    uploaded_dtype: string;
+    expected_normalized: string;
+    uploaded_normalized: string;
+  }>;
+  nullable_mismatches: Array<{
+    column_name: string;
+    expected_nullable: boolean;
+    uploaded_nullable: boolean;
+  }>;
+  messages: string[];
 }
 
 export interface QueryRequest {
@@ -41,4 +78,15 @@ export const queryDataset = async (payload: QueryRequest): Promise<QueryResponse
 
 export const deleteDataset = async (id: number): Promise<void> => {
   await api.delete(`/datasets/${id}`);
+};
+
+export const validateDatasetSchema = async (
+  datasetId: number,
+  expectedSchema: ExpectedSchemaColumnPayload[]
+): Promise<SchemaValidateResponse> => {
+  const response = await api.post<SchemaValidateResponse>(
+    `/datasets/${datasetId}/schema/validate`,
+    { expected_schema: expectedSchema }
+  );
+  return response.data;
 };

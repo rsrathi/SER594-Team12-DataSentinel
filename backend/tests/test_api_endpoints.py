@@ -84,3 +84,33 @@ def test_protected_dataset_endpoint_requires_auth(isolated_client):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Not authenticated"
+
+
+def test_validate_schema_endpoint_aligned_and_mismatch(auth_client, monkeypatch):
+    client, headers, _ = auth_client
+    monkeypatch.setattr("app.routers.datasets.index_dataset_schema", lambda *args, **kwargs: None)
+
+    dataset_id = client.post("/datasets/upload", headers=headers, files=_csv_file()).json()["id"]
+
+    ok = client.post(
+        f"/datasets/{dataset_id}/schema/validate",
+        headers=headers,
+        json={"expected_schema": [{"name": "name"}, {"name": "value"}]},
+    )
+    assert ok.status_code == 200
+    payload = ok.json()
+    assert payload["aligned"] is True
+    assert payload["dataset_id"] == dataset_id
+    assert not payload["missing_columns"]
+    assert not payload["extra_columns"]
+
+    bad = client.post(
+        f"/datasets/{dataset_id}/schema/validate",
+        headers=headers,
+        json={"expected_schema": [{"name": "name"}, {"name": "missing_col"}]},
+    )
+    assert bad.status_code == 200
+    body = bad.json()
+    assert body["aligned"] is False
+    assert "missing_col" in body["missing_columns"]
+    assert any("missing" in m.lower() for m in body["messages"])
