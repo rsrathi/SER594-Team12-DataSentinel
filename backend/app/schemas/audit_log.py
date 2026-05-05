@@ -13,6 +13,8 @@ class AuditLogResponse(BaseModel):
     summary: str
     status: str
     critique_triggered: bool
+    sql_revised: bool
+    critique_issues: str
     row_count_returned: int
     created_at: datetime
 

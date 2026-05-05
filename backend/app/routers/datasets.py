@@ -11,7 +11,7 @@ from app.models.dataset import Dataset
 from app.models.user import User
 from app.schemas.dataset import DatasetResponse, QueryRequest, QueryResponse
 from app.services.ingestion import extract_schema, load_dataframe, save_upload, schema_to_text
-from app.services.llm import build_system_prompt, query_llm
+from app.services.llm import build_system_prompt, critique_sql, query_llm
 from app.services.rag import index_dataset_schema, retrieve_context
 from app.services.sql_runner import execute_sql, normalize_sql_for_duckdb, quote_identifier, quote_literal
 
@@ -135,6 +135,10 @@ def query_dataset(request: Request, payload: QueryRequest, db: Session = Depends
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found.")
 
     schema = json.loads(dataset.schema_json)
+    critique_triggered = False
+    sql_revised = False
+    critique_issues_str = ""
+
     if _is_null_count_question(payload.question):
         sql = _build_null_count_query(schema)
         summary = "This query returns the number of null values found in each column."
@@ -152,6 +156,17 @@ def query_dataset(request: Request, payload: QueryRequest, db: Session = Depends
         sql = normalize_sql_for_duckdb(llm_result["sql"], schema_columns)
         summary = llm_result["summary"]
 
+        # Self-critique: second-pass AI validation of the generated SQL
+        try:
+            critique = critique_sql(sql, schema_text)
+            critique_triggered = True
+            critique_issues_str = "; ".join(critique.issues) if critique.issues else ""
+            if critique.was_revised:
+                sql = normalize_sql_for_duckdb(critique.revised_sql, schema_columns)
+                sql_revised = True
+        except Exception as e:
+            logger.warning("SQL critique step failed (non-blocking): %s", e)
+
     try:
         rows = execute_sql(dataset.file_path, sql)
     except Exception as e:
@@ -166,7 +181,9 @@ def query_dataset(request: Request, payload: QueryRequest, db: Session = Depends
         question=payload.question,
         sql_generated=sql,
         summary=summary,
-        critique_triggered=False,
+        critique_triggered=critique_triggered,
+        sql_revised=sql_revised,
+        critique_issues=critique_issues_str,
         row_count_returned=len(rows),
     )
     db.add(audit_log)

@@ -1,8 +1,26 @@
 import json
+import re
 
 from groq import Groq
 
 from app.core.config import settings
+
+
+_CRITIQUE_SYSTEM_PROMPT = """You are a SQL validation assistant for DuckDB.
+You will be given a SQL query and the dataset schema. Your job is to validate the SQL.
+
+Check for:
+1. Column names that do NOT exist in the schema (hallucinated columns)
+2. Syntax errors or invalid DuckDB SQL constructs
+3. Use of backticks (invalid in DuckDB — double quotes must be used for identifiers)
+4. SELECT * without a LIMIT (potentially dangerous on large tables)
+
+Return ONLY a JSON object with three keys:
+- "valid": true if the SQL is acceptable, false if it has issues
+- "issues": a list of strings describing any problems found (empty list if valid)
+- "revised_sql": the corrected SQL string if you changed anything, or the original SQL if no changes needed
+
+Do not include markdown, code fences, or any other text outside the JSON."""
 
 
 def build_system_prompt(schema_text: str, context_chunks: list[str]) -> str:
@@ -60,3 +78,58 @@ def query_llm(system_prompt: str, user_question: str) -> dict:
             {"role": "user", "content": "Your response was not valid JSON. Return ONLY a JSON object with keys 'sql' and 'summary'. No other text."},
         ]
         return json.loads(_call(messages))
+
+
+class CritiqueResult:
+    """Result of the self-critique validation pass."""
+
+    def __init__(self, valid: bool, issues: list[str], revised_sql: str, was_revised: bool):
+        self.valid = valid
+        self.issues = issues
+        self.revised_sql = revised_sql
+        self.was_revised = was_revised
+
+
+def critique_sql(sql: str, schema_text: str) -> CritiqueResult:
+    """
+    Second-pass AI validation of a generated SQL query.
+
+    Returns a CritiqueResult indicating whether the SQL is valid,
+    what issues were found, and a (possibly revised) SQL string.
+    """
+    client = Groq(api_key=settings.GROQ_API_KEY)
+
+    user_message = f"""SCHEMA:
+{schema_text}
+
+SQL TO VALIDATE:
+{sql}"""
+
+    messages = [
+        {"role": "system", "content": _CRITIQUE_SYSTEM_PROMPT},
+        {"role": "user", "content": user_message},
+    ]
+
+    response = client.chat.completions.create(
+        model=settings.GROQ_MODEL,
+        messages=messages,
+        max_tokens=1024,
+    )
+    raw = response.choices[0].message.content.strip()
+
+    # Strip accidental markdown fences
+    raw = re.sub(r"^```[a-zA-Z]*\n?", "", raw)
+    raw = re.sub(r"\n?```$", "", raw)
+
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        # If the critique response itself is malformed, treat SQL as valid to avoid blocking
+        return CritiqueResult(valid=True, issues=[], revised_sql=sql, was_revised=False)
+
+    valid: bool = bool(data.get("valid", True))
+    issues: list[str] = data.get("issues", [])
+    revised_sql: str = data.get("revised_sql", sql) or sql
+    was_revised: bool = revised_sql.strip() != sql.strip()
+
+    return CritiqueResult(valid=valid, issues=issues, revised_sql=revised_sql, was_revised=was_revised)
