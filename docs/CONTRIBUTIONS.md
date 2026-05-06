@@ -11,6 +11,7 @@
 | RAG Pipeline | ChromaDB schema indexing, retrieval, `chroma_client.py` |
 | LLM Integration | Groq/Llama 3.3 70B: prompt builder, SQL execution service, query router; self-critique loop wiring |
 | AI Evaluation Module | Evaluation scripts: SQL correctness rate and Precision@K metrics with baseline comparison |
+| Anomaly Detection | Implemented `anomaly_detection.py` service (duplicate rows, high null ratio, IQR outliers with exact values) |
 | System Metrics | p50/p95 latency tracking, error rate, and test coverage measurement |
 | Frontend | Full redesign: sidebar layout, SVG icons, chart visualization, dataset management; audit log frontend merge |
 | Features | Dynamic query suggestions, query count tracking, chart rendering fixes; schema alignment and test case updates |

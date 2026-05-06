@@ -7,6 +7,7 @@ from app.models.audit_log import AuditLog
 from app.models.dataset import Dataset
 from app.models.user import User
 from app.services.ingestion import extract_schema, schema_to_text
+from app.services.anomaly_detection import analyze_rows
 from app.services.llm import build_system_prompt, query_llm
 from app.services.sql_runner import execute_sql, normalize_sql_for_duckdb
 
@@ -101,3 +102,22 @@ def test_query_llm_retries_after_invalid_json(monkeypatch):
 
     assert result == {"sql": "SELECT * FROM df", "summary": "Returns rows."}
     assert len(calls) == 2
+
+
+def test_analyze_rows_detects_nulls_duplicates_and_outliers():
+    rows = [
+        {"name": "a", "score": 1, "note": "ok"},
+        {"name": "a", "score": 1, "note": "ok"},
+        {"name": "b", "score": 2, "note": None},
+        {"name": "c", "score": 3, "note": None},
+        {"name": "d", "score": 100, "note": None},
+    ]
+
+    report = analyze_rows(rows)
+
+    assert report["anomaly_count"] >= 3
+    assert "score" in report["flagged_columns"]
+    assert "note" in report["flagged_columns"]
+    assert any(item["type"] == "duplicate_rows" for item in report["anomaly_details"])
+    assert any(item["type"] == "high_null_ratio" for item in report["anomaly_details"])
+    assert any(item["type"] == "numeric_outlier" for item in report["anomaly_details"])

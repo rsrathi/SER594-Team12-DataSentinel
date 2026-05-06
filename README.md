@@ -1,6 +1,6 @@
 # DataSentinel
 
-DataSentinel is an AI-assisted data entry audit platform designed to identify data issues, generate SQL to validate data, and automate report creation for analyst and engineering roles. It reduces manual labor through computer automation, including schema alignment, conversational query completion, and consistent automated reporting — to improve confidence in audited data output.
+DataSentinel is an AI-assisted data quality audit platform that identifies data issues, generates SQL from natural language queries, detects anomalies in query results, and automates report creation for analyst and engineering roles. It reduces manual labor through computer automation, including schema alignment, conversational query completion, anomaly detection (duplicate rows, null ratios, and numeric outliers), and consistent automated reporting — to improve confidence in audited data output.
 
 ## Team
 
@@ -112,7 +112,8 @@ Use these credentials to log in:
 | 2 | **Dashboard** | Overview after sign-in. |
 | 3 | **Upload Dataset** | Choose a CSV or Excel file; the app stores it, infers columns and types, and indexes the schema into Chroma for RAG. |
 | 4 | **Ask Your Data** | Pick a dataset, type a question in natural language, and submit. The backend generates SQL (with self-critique), executes it, and returns rows, a summary, and optional charts. |
-| 5 | **Audit Log** | Review past queries, status, timestamps, SQL, and summaries. Export history as **Excel** or **PDF**. |
+| 4a | **Anomaly Detection** | After each query, the system automatically scans the returned rows for duplicate records, high null ratios, and numeric outliers (IQR fences). Exact flagged values and fence bounds are shown inline on the Query page. |
+| 5 | **Audit Log** | Review past queries, status, timestamps, SQL, summaries, and anomaly signals per query. Export history as **Excel** or **PDF**. |
 | 6 | **Documentation ingestion** | Upload `.txt` / `.md` / `.rst` data dictionaries via `POST /docs/upload` to improve RAG context. |
 
 > Full API reference is available at `http://localhost:8000/docs` (Swagger UI).
@@ -190,7 +191,7 @@ Optional: `GROQ_MODEL` (default `llama-3.3-70b-versatile`), `CHROMA_HOST`, `CHRO
 │   │   ├── models/        # SQLAlchemy models (User, Dataset, AuditLog, …)
 │   │   ├── routers/       # auth, datasets, docs, audit_log API endpoints
 │   │   ├── schemas/       # Pydantic request/response schemas
-│   │   ├── services/      # ingestion, RAG, LLM, SQL execution, ChromaDB
+│   │   ├── services/      # ingestion, RAG, LLM, SQL execution, ChromaDB, anomaly detection
 │   │   ├── database.py
 │   │   └── main.py
 │   ├── eval/              # AI evaluation scripts (metrics + baseline)

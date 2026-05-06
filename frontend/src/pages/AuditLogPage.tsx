@@ -83,6 +83,7 @@ export default function AuditLogPage() {
                   <th>Summary</th>
                   <th>SQL</th>
                   <th>Rows</th>
+                  <th>Anomalies</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -102,6 +103,38 @@ export default function AuditLogPage() {
                       </pre>
                     </td>
                     <td>{log.row_count_returned.toLocaleString()}</td>
+                    <td style={{ minWidth: 220 }}>
+                      {log.anomaly_count === 0 ? (
+                        <span style={{ color: "#6b7280", fontSize: "0.82rem" }}>None detected</span>
+                      ) : (
+                        <div>
+                          <span
+                            style={{
+                              display: "inline-block",
+                              background: "#fef3c7",
+                              color: "#92400e",
+                              borderRadius: 999,
+                              padding: "2px 9px",
+                              fontSize: "0.78rem",
+                              fontWeight: 700,
+                              marginBottom: 6,
+                            }}
+                          >
+                            {log.anomaly_count} signal{log.anomaly_count !== 1 ? "s" : ""}
+                          </span>
+                          {log.flagged_columns.length > 0 && (
+                            <div style={{ fontSize: "0.78rem", color: "#374151", marginBottom: 4 }}>
+                              <strong>Flagged:</strong> {log.flagged_columns.join(", ")}
+                            </div>
+                          )}
+                          <ul style={{ margin: 0, padding: "0 0 0 14px", fontSize: "0.77rem", color: "#6b7280" }}>
+                            {log.anomaly_details.slice(0, 3).map((item, idx) => (
+                              <li key={`${item.type}-${idx}`}>{item.message}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </td>
                     <td>
                       <span
                         style={{

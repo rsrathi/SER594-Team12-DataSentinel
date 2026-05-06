@@ -1,5 +1,13 @@
 import api from "./api";
 
+export interface AnomalyDetailItem {
+  type: string;
+  column: string | null;
+  message: string;
+  affected_rows: number;
+  example_values: any[];
+}
+
 export interface AuditLogResponse {
   id: number;
   user_id: number;
@@ -12,6 +20,10 @@ export interface AuditLogResponse {
   critique_triggered: boolean;
   row_count_returned: number;
   created_at: string;
+  anomaly_count: number;
+  anomaly_summary: string;
+  flagged_columns: string[];
+  anomaly_details: AnomalyDetailItem[];
 }
 
 export type AuditExportFormat = "xlsx" | "pdf";

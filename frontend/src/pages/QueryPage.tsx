@@ -195,6 +195,27 @@ export default function QueryPage() {
               <p className="result-label">Result Summary</p>
               <p className="summary-box">{result.summary}</p>
 
+              <p className="result-label" style={{ marginTop: 14 }}>Anomaly Detection</p>
+              <div className="summary-box" style={{ borderLeft: "4px solid #f59e0b" }}>
+                <strong>Signals found:</strong> {result.anomaly_count}
+                <br />
+                <span>{result.anomaly_summary || "No anomaly summary available."}</span>
+                {result.flagged_columns.length > 0 && (
+                  <>
+                    <br />
+                    <span><strong>Flagged columns:</strong> {result.flagged_columns.join(", ")}</span>
+                  </>
+                )}
+              </div>
+
+              {result.anomaly_details.length > 0 && (
+                <ul style={{ marginTop: 8, color: "#6b7280", fontSize: "0.86rem", paddingLeft: 18 }}>
+                  {result.anomaly_details.slice(0, 4).map((item, idx) => (
+                    <li key={`${item.type}-${idx}`}>{item.message}</li>
+                  ))}
+                </ul>
+              )}
+
               <p className="result-label">Generated SQL</p>
               <pre className="sql-block">{result.sql}</pre>
 

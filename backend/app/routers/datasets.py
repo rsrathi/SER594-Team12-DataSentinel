@@ -20,6 +20,7 @@ from app.schemas.dataset import (
 )
 from app.services.ingestion import extract_schema, load_dataframe, save_upload, schema_to_text
 from app.services.schema_alignment import compare_expected_to_uploaded
+from app.services.anomaly_detection import analyze_rows
 from app.services.llm import build_system_prompt, critique_sql, query_llm
 from app.services.rag import index_dataset_schema, retrieve_context
 from app.services.sql_runner import execute_sql, normalize_sql_for_duckdb, quote_identifier, quote_literal
@@ -239,6 +240,8 @@ def query_dataset(request: Request, payload: QueryRequest, db: Session = Depends
             detail=f"SQL execution error: {e}. Generated SQL: {sql}",
         )
 
+    anomaly_report = analyze_rows(rows)
+
     audit_log = AuditLog(
         user_id=user.id,
         dataset_id=dataset.id,
@@ -249,6 +252,7 @@ def query_dataset(request: Request, payload: QueryRequest, db: Session = Depends
         sql_revised=sql_revised,
         critique_issues=critique_issues_str,
         row_count_returned=len(rows),
+        anomaly_json=json.dumps(anomaly_report),
     )
     db.add(audit_log)
     db.commit()
@@ -259,4 +263,8 @@ def query_dataset(request: Request, payload: QueryRequest, db: Session = Depends
         sql=sql,
         summary=summary,
         rows=rows,
+        anomaly_count=anomaly_report["anomaly_count"],
+        flagged_columns=anomaly_report["flagged_columns"],
+        anomaly_summary=anomaly_report["anomaly_summary"],
+        anomaly_details=anomaly_report["anomaly_details"],
     )

@@ -55,6 +55,15 @@ export interface QueryResponse {
   sql: string;
   summary: string;
   rows: any[];
+  anomaly_count: number;
+  flagged_columns: string[];
+  anomaly_summary: string;
+  anomaly_details: Array<{
+    type: string;
+    column: string | null;
+    message: string;
+    affected_rows: number;
+  }>;
 }
 
 export const uploadDataset = async (file: File): Promise<DatasetResponse> => {
