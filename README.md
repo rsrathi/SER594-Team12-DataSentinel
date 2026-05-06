@@ -112,7 +112,8 @@ Use these credentials to log in:
 | 2 | **Dashboard** | Overview after sign-in. |
 | 3 | **Upload Dataset** | Choose a CSV or Excel file; the app stores it, infers columns and types, and indexes the schema into Chroma for RAG. |
 | 4 | **Ask Your Data** | Pick a dataset, type a question in natural language, and submit. The backend generates SQL (with self-critique), executes it, and returns rows, a summary, and optional charts. |
-| 5 | **Audit Log** | Review past queries, status, timestamps, SQL, and summaries. Export history as **Excel** or **PDF**. |
+| 4a | **Anomaly Detection** | After each query, the system automatically scans the returned rows for duplicate records, high null ratios, and numeric outliers (IQR fences). Exact flagged values and fence bounds are shown inline on the Query page. |
+| 5 | **Audit Log** | Review past queries, status, timestamps, SQL, summaries, and anomaly signals per query. Export history as **Excel** or **PDF**. |
 | 6 | **Documentation ingestion** | Upload `.txt` / `.md` / `.rst` data dictionaries via `POST /docs/upload` to improve RAG context. |
 
 > Full API reference is available at `http://localhost:8000/docs` (Swagger UI).
