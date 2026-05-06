@@ -23,6 +23,8 @@ def ensure_existing_schema() -> None:
             columns = {column["name"] for column in inspector.get_columns("audit_logs")}
             if "summary" not in columns:
                 conn.execute(text("ALTER TABLE audit_logs ADD COLUMN summary TEXT NOT NULL DEFAULT ''"))
+            if "anomaly_json" not in columns:
+                conn.execute(text("ALTER TABLE audit_logs ADD COLUMN anomaly_json TEXT NOT NULL DEFAULT ''"))
 
         if "datasets" in tables:
             columns = {column["name"] for column in inspector.get_columns("datasets")}

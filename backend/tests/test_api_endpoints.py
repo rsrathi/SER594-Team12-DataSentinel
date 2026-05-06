@@ -55,6 +55,10 @@ def test_query_dataset_writes_audit_log(auth_client, monkeypatch):
 
     assert query.status_code == 200
     assert query.json()["rows"]
+    assert "anomaly_count" in query.json()
+    assert "flagged_columns" in query.json()
+    assert "anomaly_summary" in query.json()
+    assert "anomaly_details" in query.json()
 
     audit_log = client.get("/audit-log", headers=headers)
     assert audit_log.status_code == 200

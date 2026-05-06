@@ -13,12 +13,23 @@ class QueryRequest(BaseModel):
     question: str
 
 
+class AnomalyDetail(BaseModel):
+    type: str
+    column: str | None = None
+    message: str
+    affected_rows: int
+
+
 class QueryResponse(BaseModel):
     dataset_id: int
     question: str
     sql: str
     summary: str
     rows: list[dict]
+    anomaly_count: int = 0
+    flagged_columns: list[str] = Field(default_factory=list)
+    anomaly_summary: str = ""
+    anomaly_details: list[AnomalyDetail] = Field(default_factory=list)
 
 
 class ExpectedSchemaColumn(BaseModel):

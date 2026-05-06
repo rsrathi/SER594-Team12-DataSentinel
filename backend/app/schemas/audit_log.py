@@ -1,6 +1,15 @@
 from datetime import datetime
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class AnomalyDetailItem(BaseModel):
+    type: str
+    column: str | None = None
+    message: str
+    affected_rows: int
+    example_values: list[Any] = Field(default_factory=list)
 
 
 class AuditLogResponse(BaseModel):
@@ -17,5 +26,9 @@ class AuditLogResponse(BaseModel):
     critique_issues: str
     row_count_returned: int
     created_at: datetime
+    anomaly_count: int = 0
+    anomaly_summary: str = ""
+    flagged_columns: list[str] = Field(default_factory=list)
+    anomaly_details: list[AnomalyDetailItem] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
