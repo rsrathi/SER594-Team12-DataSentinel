@@ -1,6 +1,6 @@
 # DataSentinel
 
-DataSentinel is an AI-assisted data entry audit platform designed to identify data issues, generate SQL to validate data, and automate report creation for analyst and engineering roles. It reduces manual labor through computer automation, including schema alignment, conversational query completion, and consistent automated reporting — to improve confidence in audited data output.
+DataSentinel is an AI-assisted data quality audit platform that identifies data issues, generates SQL from natural language queries, detects anomalies in query results, and automates report creation for analyst and engineering roles. It reduces manual labor through computer automation, including schema alignment, conversational query completion, anomaly detection (duplicate rows, null ratios, and numeric outliers), and consistent automated reporting — to improve confidence in audited data output.
 
 ## Team
 
@@ -191,7 +191,7 @@ Optional: `GROQ_MODEL` (default `llama-3.3-70b-versatile`), `CHROMA_HOST`, `CHRO
 │   │   ├── models/        # SQLAlchemy models (User, Dataset, AuditLog, …)
 │   │   ├── routers/       # auth, datasets, docs, audit_log API endpoints
 │   │   ├── schemas/       # Pydantic request/response schemas
-│   │   ├── services/      # ingestion, RAG, LLM, SQL execution, ChromaDB
+│   │   ├── services/      # ingestion, RAG, LLM, SQL execution, ChromaDB, anomaly detection
 │   │   ├── database.py
 │   │   └── main.py
 │   ├── eval/              # AI evaluation scripts (metrics + baseline)
