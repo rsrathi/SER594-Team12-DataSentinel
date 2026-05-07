@@ -37,7 +37,7 @@ See [`docs/Architecture Diagram.pdf`](docs/Architecture%20Diagram.pdf) for the f
 |---------|---------|
 | PostgreSQL 15 | User and dataset metadata |
 | ChromaDB 0.5.3 | Vector store for RAG |
-| Embeddings (local) | Default sentence-transformer via ChromaDB |
+| Embeddings (local) | ONNX-based embeddings via ChromaDB DefaultEmbeddingFunction |
 | Groq (Llama 3.3 70B) | Generates SQL from natural language queries |
 
 
