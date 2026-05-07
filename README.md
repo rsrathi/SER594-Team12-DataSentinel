@@ -17,7 +17,7 @@ DataSentinel is an AI-assisted data quality audit platform that identifies data 
 
 | Component | URL |
 |-----------|-----|
-| Frontend | https://ser-594-team12-data-sentinel-nl59mdv60-sakshi-agx17s-projects.vercel.app |
+| Frontend | https://ser-594-team12-data-sentinel.vercel.app |
 | Backend API | https://datasentinel-backend.onrender.com |
 | Swagger UI | https://datasentinel-backend.onrender.com/docs |
 
