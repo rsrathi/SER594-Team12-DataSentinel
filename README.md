@@ -205,3 +205,4 @@ Optional: `GROQ_MODEL` (default `llama-3.3-70b-versatile`), `CHROMA_HOST`, `CHRO
 ├── docker-compose.yml
 └── .env.example
 ```
+YouTube Video: https://youtu.be/HjwRgHFjcow
